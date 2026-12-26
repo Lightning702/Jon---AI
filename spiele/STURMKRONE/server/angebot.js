@@ -88,7 +88,13 @@ export class Angebot {
         break;
       }
       case 'saison': this.passKopie().saison = 'e' + Date.now().toString(36); break;
-      case 'standard': if (m.was === 'shop') this.eigen.shop = null; else if (m.was === 'pass') this.eigen.pass = null; else throw new Error('Das gibt es nicht.'); break;
+      case 'standard': {
+        const { saison } = this.pass;
+        if (m.was === 'shop') this.eigen.shop = null;
+        else if (m.was === 'pass') this.eigen.pass = saison === this.vorgabe.pass.saison ? null : { ...structuredClone(this.vorgabe.pass), saison };
+        else throw new Error('Das gibt es nicht.');
+        break;
+      }
       case 'fueralle':
         if (!this.fuerAlle) throw new Error('Das geht nur, wenn das Spiel aus dem Projektordner läuft.');
         this.vorgabe = { shop: { ...this.shop }, pass: structuredClone(this.pass) };

@@ -169,6 +169,16 @@ test('Preis, Name, Pause und neue Saison', () => {
   K.angebotAendern(k, { tu: 'pass', an: true });
   K.passKaufen(k);
   assert.equal(k.punkte, 0);
+  K.passKaufen(g);
+  K.match(g, spiel());
+  const ep = K.sicht(g).pass.ep;
+  assert.ok(ep > 0);
+  K.angebotAendern(k, { tu: 'standard', was: 'pass' });
+  const z = K.sicht(g).pass;
+  assert.equal(z.preis, SPIELPASS.preis);
+  assert.equal(z.titel, SPIELPASS.titel);
+  assert.equal(z.ep, ep);
+  assert.equal(z.da, true);
 });
 
 test('Als Standard übernehmen geht nur aus dem Projektordner und gilt dann für neue Daten', () => {
