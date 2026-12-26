@@ -213,9 +213,9 @@ export class Hud {
     if (i) {
       const w = i.slot ? i.inv[i.slot - 1] : null, a = w && WAFFEN[w[0]], fern = a?.fern && s.zoom > 0.6;
       this.w.classList.toggle('fern', !!fern);
-      const v = Math.hypot(s.k.vx, s.k.vz), flinte = !!a?.kugeln, sp = flinte ? viereck(a, s, v, this.streu) : a ? (a.streu * 380 * (1 - s.zoom * 0.45) + v * 1.2 + (s.k.boden ? 0 : 9)) + this.streu * 26 : 5;
-      this.w.classList.toggle('flinte', flinte);
-      this.stil('#kreuz', '--sp', Math.min(flinte ? 150 : 46, sp).toFixed(1) + 'px');
+      const v = Math.hypot(s.k.vx, s.k.vz), eckig = a?.kreuz, sp = eckig ? viereck(eckig, s, v, this.streu) : a ? (a.streu * 380 * (1 - s.zoom * 0.45) + v * 1.2 + (s.k.boden ? 0 : 9)) + this.streu * 26 : 5;
+      this.w.classList.toggle('eckig', !!eckig);
+      this.stil('#kreuz', '--sp', Math.min(eckig ? eckig[0] * 2727 : 46, sp).toFixed(1) + 'px');
       this.stil('#kreuz', 'display', s.k.modus === 'fuss' && !i.sitz && !fern && s.phase !== 'ende' ? 'block' : 'none');
       const l = i.la ? ['Lädt nach', i.la] : i.he ? [HEILUNG[w?.[0]]?.name || '', i.he] : null, f = $('#fortschritt', this.w);
       f.style.display = l ? 'block' : 'none';
@@ -432,4 +432,4 @@ export class Hud {
   }
 }
 const V = new THREE.Vector3();
-const viereck = (a, s, v, stoss) => (0.88 * innerHeight * 0.5 * Math.tan(a.streu * (1 - s.zoom * 0.45) * (1 + v * 0.1 + (s.k.boden ? 0 : 0.8) - (s.k.duck ? 0.3 : 0)) + stoss * 0.012)) / Math.tan((s.kamera.fov * Math.PI) / 360);
+const viereck = ([weite, wuchs], s, v, stoss) => (0.88 * innerHeight * 0.5 * Math.tan(weite * ((1 - s.zoom * 0.45) * (1 + wuchs * (v * 0.1 + (s.k.boden ? 0 : 0.8) - (s.k.duck ? 0.3 : 0))) + stoss * 0.22))) / Math.tan((s.kamera.fov * Math.PI) / 360);

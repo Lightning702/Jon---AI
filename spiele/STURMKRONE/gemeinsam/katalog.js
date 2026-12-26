@@ -11,9 +11,9 @@ export const WAFFEN = {
   pistole: { name: 'Pistole', schaden: 25, takt: 0.16, magazin: 14, laden: 1.3, mun: 'leicht', streu: 0.012, weit: 60, kopf: 1.75, bau: 26, rueck: 0.010 },
   mp: { name: 'Maschinenpistole', schaden: 16, takt: 0.075, magazin: 30, laden: 1.9, mun: 'leicht', streu: 0.030, weit: 45, auto: true, kopf: 1.5, bau: 20, rueck: 0.006 },
   sturmgewehr: { name: 'Sturmgewehr', schaden: 31, takt: 0.18, magazin: 30, laden: 2.2, mun: 'mittel', streu: 0.014, weit: 120, auto: true, kopf: 1.5, bau: 32, rueck: 0.009 },
-  schrotflinte: { name: 'Schrotflinte', schaden: 10.5, kugeln: 9, takt: 0.85, magazin: 6, laden: 3.2, mun: 'schrot', streu: 0.055, weit: 16, kopf: 1.6, bau: 9, rueck: 0.030 },
+  schrotflinte: { name: 'Schrotflinte', schaden: 10.5, kugeln: 9, takt: 0.85, magazin: 6, laden: 3.2, mun: 'schrot', streu: 0.055, kreuz: [0.022, 0.2], weit: 16, kopf: 1.6, bau: 9, rueck: 0.030 },
   scharfschuetze: { name: 'Scharfschützengewehr', schaden: 100, takt: 1.4, magazin: 3, laden: 2.8, mun: 'schwer', streu: 0.045, zielstreu: 0.0006, weit: 400, kopf: 2.2, bau: 100, rueck: 0.040, fern: true },
-  raketenwerfer: { name: 'Raketenwerfer', schaden: 95, takt: 1.2, magazin: 1, laden: 3.0, mun: 'rakete', streu: 0.006, weit: 300, kopf: 1, bau: 330, rueck: 0.035, rakete: true },
+  raketenwerfer: { name: 'Raketenwerfer', schaden: 95, takt: 1.2, magazin: 1, laden: 3.0, mun: 'rakete', streu: 0.006, kreuz: [0.055, 1], weit: 300, kopf: 1, bau: 330, rueck: 0.035, rakete: true },
 };
 export const waffenfaktor = (stufe) => 1 + stufe * 0.06;
 
