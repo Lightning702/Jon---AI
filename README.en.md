@@ -6,6 +6,8 @@
 
 **An assistant that doesn't just talk — it actually operates your PC.**
 
+**New in 4.67.2:** In STURMKRONE the square crosshair of pump shotguns is now much smaller, and the rocket launcher gets the large one.
+
 **New in 4.67.1:** STURMKRONE now has a season pass called Spielpass. It costs 1000 points earned in the game and holds 30 levels with six exclusive skins plus emotes, vehicles, gliders and more. None of it is sold in the item shop. With the developer code you decide what is in the shop and in the pass. The inventory and crosshair no longer go missing, editing a build takes a single press of G, and bots spread out and build on their own.
 
 **New in 4.66.9:** STURMKRONE, a new battle royale with building and full build editing, a crown hunt mode, 1v1, vehicles and outfits. ECHO is a completely new horror game set in an abandoned clinic, and Blockwelt, STARFALL, AETHERIA and Katzenhof have been reworked.
@@ -22,7 +24,7 @@
 
 **New in 4.65.9:** The terminal harness `jonh` now always works without a key: if FelWorks is unreachable, it switches to a free fallback on its own. Word documents get real tables, page breaks and bold text, and Jon no longer invents details in job applications but uses placeholders. Also: Telegram answers right away, "click Start" works in 2 s, and presentations get checked photos.
 
-[![Version](https://img.shields.io/badge/Version-4.67.1-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-4.67.2-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&labelColor=0b0b0f&logo=windows&logoColor=white)](https://getjon.info)
 [![License](https://img.shields.io/badge/License-MIT-8fd05a?style=for-the-badge&labelColor=0b0b0f)](LICENSE)
 [![Publisher](https://img.shields.io/badge/Publisher-FelWorks-f5d67b?style=for-the-badge&labelColor=0b0b0f)](https://getjon.info)

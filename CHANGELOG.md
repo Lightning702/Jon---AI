@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an Jon.
 
+## [4.67.2] — 2026-12-26
+
+### STURMKRONE: Fadenkreuze für Pumpen und Raketenwerfer
+
+- **Pumpen:** Das hohle Viereck ist viel kleiner und bleibt auch beim Laufen und Springen klein. Das Aussehen ist gleich geblieben.
+- **Raketenwerfer:** Er zielt jetzt mit dem großen hohlen Viereck, das vorher die Pumpen hatten.
+
 ## [4.67.1] — 2026-12-26
 
 ### STURMKRONE: Spielpass, Entwicklerbereich und Bots, die bauen

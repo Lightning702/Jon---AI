@@ -1,2 +1,2 @@
-VERSION = "4.67.1"
+VERSION = "4.67.2"
 NAME = "Jon Harness"

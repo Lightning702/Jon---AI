@@ -141,9 +141,9 @@ kbd{background:rgba(238,243,255,.94);color:#14203f;border-radius:4px;padding:1px
 #kreuz i{position:absolute;background:#fff;box-shadow:0 0 2px #000;width:2px;height:9px;left:-1px;top:calc(-9px - var(--sp))}
 #kreuz i:nth-child(2){top:var(--sp)}#kreuz i:nth-child(3),#kreuz i:nth-child(4){width:9px;height:2px;top:-1px;left:calc(-9px - var(--sp))}#kreuz i:nth-child(4){left:var(--sp)}
 #kreuz u{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;background:#fff;border-radius:50%;box-shadow:0 0 2px #000}
-.flinte #kreuz u{display:none}.flinte #kreuz i{width:calc(var(--sp)*.68);height:calc(var(--sp)*.68);background:none;box-shadow:none;border:0 solid #fff;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
-.flinte #kreuz i:nth-child(1){left:calc(-1*var(--sp));top:calc(-1*var(--sp));border-width:3px 0 0 3px}.flinte #kreuz i:nth-child(2){left:calc(var(--sp)*.32);top:calc(-1*var(--sp));border-width:3px 3px 0 0}
-.flinte #kreuz i:nth-child(3){left:calc(-1*var(--sp));top:calc(var(--sp)*.32);border-width:0 0 3px 3px}.flinte #kreuz i:nth-child(4){left:calc(var(--sp)*.32);top:calc(var(--sp)*.32);border-width:0 3px 3px 0}
+.eckig #kreuz u{display:none}.eckig #kreuz i{width:calc(var(--sp)*.68);height:calc(var(--sp)*.68);background:none;box-shadow:none;border:0 solid #fff;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.eckig #kreuz i:nth-child(1){left:calc(-1*var(--sp));top:calc(-1*var(--sp));border-width:3px 0 0 3px}.eckig #kreuz i:nth-child(2){left:calc(var(--sp)*.32);top:calc(-1*var(--sp));border-width:3px 3px 0 0}
+.eckig #kreuz i:nth-child(3){left:calc(-1*var(--sp));top:calc(var(--sp)*.32);border-width:0 0 3px 3px}.eckig #kreuz i:nth-child(4){left:calc(var(--sp)*.32);top:calc(var(--sp)*.32);border-width:0 3px 3px 0}
 #treffer{left:50%;top:50%;opacity:0;rotate:45deg}#treffer i{position:absolute;width:3px;height:13px;background:#fff;left:-1.5px;top:-22px;box-shadow:0 0 3px #000}#treffer i:nth-child(2){top:9px}#treffer i:nth-child(3),#treffer i:nth-child(4){width:13px;height:3px;top:-1.5px;left:-22px}#treffer i:nth-child(4){left:9px}
 #treffer.an{animation:traf .28s}#treffer.kopf i{background:var(--gold)}#treffer.tot i{background:var(--rot)}
 @keyframes traf{0%{opacity:1;scale:1.35}60%{opacity:1;scale:1}100%{opacity:0}}
