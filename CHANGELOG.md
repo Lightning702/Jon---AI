@@ -15,6 +15,7 @@ Alle nennenswerten Änderungen an Jon.
 - **Bots:** Sie landen und laufen weiter auseinander, bauen Wände, Treppen und Türme und mauern sich zum Heilen ein.
 - **Freie Sicht:** Beim Absprung siehst du die ganze Insel. Lila wird die Sicht nur noch dort, wo der Sturm wirklich schadet, und Laub direkt vor der Kamera löst sich auf.
 - **Rückenteile** stehen im Shop und in der Vorschau richtig herum.
+- **Menü:** Aktive Knöpfe bleiben lesbar, wenn die Maus darauf steht, und der Brunnen im Hintergrund sitzt nicht mehr hinter dem Kopf deiner Figur.
 
 ## [4.66.9] — 2026-12-26
 

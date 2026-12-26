@@ -7,7 +7,7 @@ h1,h2,button,b,kbd{font-family:var(--kopf);font-stretch:85%}
 h2{margin:0;font-size:24px;font-weight:700;letter-spacing:.01em}
 button,select,input{font:inherit;color:inherit}
 button{border:1px solid var(--linie);background:rgba(120,150,215,.14);padding:9px 14px;font-family:var(--kopf);font-size:16px;cursor:pointer;border-radius:5px;transition:background .12s,transform .12s}
-button:hover:not(:disabled){background:rgba(130,165,240,.3)}
+button:hover:not(:disabled,[aria-pressed=true],[aria-checked=true],.an){background:rgba(130,165,240,.3)}
 button:active:not(:disabled){transform:translateY(1px)}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
