@@ -19,7 +19,7 @@ def f(g, d):
             g.screenshot(path=str(S / f'kreuz_{n}.png')); b, h = g.viewport_size['width'] // 2, g.viewport_size['height'] // 2
             Image.open(S / f'kreuz_{n}.png').crop((b - 150, h - 100, b + 150, h + 100)).resize((900, 600), Image.NEAREST).save(S / f'kreuz_{n}_nah.png')
     def waffe(taste, art):
-        g.keyboard.press(taste); g.wait_for_function("(a)=>krone.spiel.ich.inv[krone.spiel.ich.slot-1]?.[0]===a", arg=art, timeout=8000); time.sleep(.7)
+        g.keyboard.press(taste); g.wait_for_function("(a)=>krone.spiel.ich.inv[krone.spiel.ich.slot-1]?.[0]===a", arg=art, timeout=8000); g.wait_for_function("(e)=>document.querySelector('#hud').classList.contains('eckig')===e", arg=art != 'sturmgewehr', timeout=8000); time.sleep(.7)
     waffe('Digit3', 'schrotflinte'); messen('pumpe', True)
     g.mouse.down(button='right'); time.sleep(.9); messen('pumpe_zielt', True); g.mouse.up(button='right'); time.sleep(.7)
     def bewegt(n):
