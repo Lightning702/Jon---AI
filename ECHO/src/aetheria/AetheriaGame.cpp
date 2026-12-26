@@ -15,9 +15,9 @@ const Vec4 kPanel(0.05f, 0.05f, 0.06f, 0.78f);
 const char* kIdleTalk[] = {
     "Die Wege sind sicher, solange die Feuer brennen.",
     "Frag die Alten am Brunnen, die wissen mehr als ich.",
-    "Im Norden steht Stein, der aelter ist als jedes Dorf.",
+    "Im Norden steht Stein, der älter ist als jedes Dorf.",
     "Nachts sollte man nicht allein durch das Moor gehen.",
-    "Danke fuer alles, was du fuer uns getan hast."
+    "Danke für alles, was du für uns getan hast."
 };
 }
 
@@ -42,6 +42,8 @@ bool AetheriaGame::init(Window* w, Renderer* r, UIRenderer* u, AudioEngine* a) {
     ui = u;
     audio = a;
     coopRig.build();
+    if (book.load("modelle/aetheria.fwm")) coopRig.loadModels(book, { "ritter", "waldwaechterin", "sturmjarl", "koenig" });
+    land.setModels(&book);
     coop.init("aetheria", &coopRig);
     coopMenu.init(&coop, window, ui, audio);
     return true;
@@ -58,6 +60,7 @@ void AetheriaGame::shutdown() {
 }
 
 void AetheriaGame::buildWeapon() {
+    if (book.fill("schwert", weapon)) return;
     MeshBuilder mb;
     mb.setMaterial(MAT_WOOD_OLD);
     mb.setColor(Vec4(0.32f, 0.22f, 0.16f, 1.0f));
@@ -82,6 +85,7 @@ void AetheriaGame::buildWeapon() {
 void AetheriaGame::open(u64 seed) {
     if (!worldReady) {
         land.generate(seed);
+        worldSeedValue = seed;
         map.destroy();
         map.build(land.terrain());
         if (!weapon.valid()) buildWeapon();
@@ -96,12 +100,26 @@ void AetheriaGame::open(u64 seed) {
     screen = AETH_MENU;
     running = true;
     exitRequested = false;
+    confirmNew = false;
+    savedRun = !runStarted && hasSave();
     mapOpen = false;
     hits.clear();
     window->setCursorLocked(false);
 }
 
 void AetheriaGame::beginRun() {
+    startRun();
+    addToast("TAB öffnet die Karte");
+    say("Alwin Rothbart", "Das Erste Licht ist erloschen. Hilf den Dörfern, dann gibt dir jedes einen Splitter davon. Komm zu mir, ich habe Arbeit für dich.");
+    speechTimer = 11.0f;
+}
+
+void AetheriaGame::startRun() {
+    lightReturned = false;
+    confirmNew = false;
+    savedRun = false;
+    saveTimer = 25.0f;
+    for (int& u : upgrades) u = 0;
     quests.build(land, 0xAE71EA1AULL);
 
     for (Settlement& s : land.settlements()) s.visited = false;
@@ -149,7 +167,6 @@ void AetheriaGame::beginRun() {
     running = true;
     exitRequested = false;
     window->setCursorLocked(true);
-    addToast("TAB oeffnet die Karte");
 }
 
 CameraData AetheriaGame::camera(float aspect) const {
@@ -183,9 +200,33 @@ void AetheriaGame::refreshObjective() {
     objectiveHint.clear();
 
     int tracked = quests.trackedIndex();
-    if (tracked < 0) return;
-    const Quest& q = quests.at(tracked);
     const std::vector<Settlement>& vs = land.settlements();
+    if (tracked < 0) {
+        int shrine = lightShrine();
+        if (lightReturned || shrine < 0) return;
+        if (lightCount() >= lightNeeded()) {
+            objectivePos = land.landmarks()[(size_t)shrine].position;
+            objectiveLabel = land.landmarks()[(size_t)shrine].name;
+            objectiveHint = "Das Licht entfachen";
+            objectiveValid = true;
+            return;
+        }
+        float best = 1e18f;
+        for (int i = 0; i < (int)vs.size(); i++) {
+            bool helped = false;
+            for (const Quest& done : quests.all()) if (done.village == i && done.state == QUEST_DONE) helped = true;
+            if (helped) continue;
+            float d = distanceSq(vs[(size_t)i].giverPos, position);
+            if (d >= best) continue;
+            best = d;
+            objectivePos = vs[(size_t)i].giverPos;
+            objectiveLabel = vs[(size_t)i].name;
+            objectiveHint = "Hilfe anbieten";
+            objectiveValid = true;
+        }
+        return;
+    }
+    const Quest& q = quests.at(tracked);
 
     if (q.state == QUEST_READY) {
         if (q.village < 0 || q.village >= (int)vs.size()) return;
@@ -320,6 +361,7 @@ void AetheriaGame::updateMovement(float dt) {
 
     sprinting = in.key(KEY_SHIFT) && move.y > 0.2f && hero.stamina > 1.0f;
     float speed = sprinting ? 8.4f : 4.6f;
+    speed *= 1.0f + 0.05f * upgrades[2];
     if (in.key(KEY_CONTROL)) speed = 2.2f;
 
     Vec3 wish = fwd * move.y + right * move.x;
@@ -422,7 +464,7 @@ void AetheriaGame::updateDiscovery(float dt) {
     int ready = quests.checkPositions(position);
     if (ready >= 0) {
         const Quest& q = quests.at(ready);
-        addToast(q.title + " - zurueck zu " + q.giver);
+        addToast(q.title + " - zurück zu " + q.giver);
         audio->play2D(SFX_ELEVATOR_DING, 0.30f, 1.05f);
         rebuildMarkers();
     }
@@ -439,6 +481,8 @@ void AetheriaGame::updateInteraction(float dt) {
     prompt.clear();
     hoverVillage = -1;
     hoverFlora = -1;
+    hoverStall = false;
+    hoverShrine = false;
     if (mapOpen) return;
 
     const std::vector<Settlement>& vs = land.settlements();
@@ -458,6 +502,12 @@ void AetheriaGame::updateInteraction(float dt) {
         if (ready >= 0) prompt = "E   " + s.giverName + "  -  Auftrag abgeben";
         else if (offer >= 0) prompt = "E   " + s.giverName + "  -  Auftrag annehmen";
         else prompt = "E   " + s.giverName + "  -  Sprechen";
+    } else if (atLightShrine()) {
+        hoverShrine = true;
+        prompt = "E   Das Erste Licht entfachen";
+    } else if (land.stallNear(position, 3.2f)) {
+        hoverStall = true;
+        prompt = shopPrompt();
     } else {
         hoverFlora = land.harvestableNear(position, 2.7f);
         if (hoverFlora >= 0) {
@@ -468,11 +518,21 @@ void AetheriaGame::updateInteraction(float dt) {
     Input& in = window->input();
     if (!in.keyPressed(KEY_E)) return;
 
+    if (hoverShrine) {
+        returnLight();
+        return;
+    }
+    if (hoverStall) {
+        if (!buyUpgrade()) audio->play2D(SFX_CLICK, 0.22f, 0.7f);
+        return;
+    }
+
     if (hoverVillage >= 0) {
         const Settlement& s = vs[(size_t)hoverVillage];
         int ready = quests.readyFor(hoverVillage);
         if (ready >= 0) {
             Quest q = quests.at(ready);
+            int lights = lightCount();
             quests.complete(ready);
             hero.grantXp(q.xp);
             hero.gold += q.gold;
@@ -481,6 +541,11 @@ void AetheriaGame::updateInteraction(float dt) {
             std::snprintf(buf, sizeof(buf), "%s erledigt   +%d XP  +%d Gold", q.title.c_str(), q.xp, q.gold);
             addToast(buf);
             audio->play2D(SFX_PICKUP, 0.42f, 1.0f);
+            if (lightCount() > lights && !lightReturned) {
+                std::snprintf(buf, sizeof(buf), "Lichtsplitter von %s   %d von %d", s.name.c_str(), std::min(lightCount(), lightNeeded()), lightNeeded());
+                addToast(buf);
+            }
+            saveRun();
             quests.cycleTracked();
             rebuildMarkers();
             refreshObjective();
@@ -557,7 +622,7 @@ void AetheriaGame::updateCombat(float dt) {
         audio->play2D(SFX_METAL_DRAG, 0.20f, 1.7f);
 
         Vec3 origin = position + Vec3(0, eyeHeight, 0);
-        StrikeResult r = land.strike(origin, sphericalDir(yaw, pitch), 3.2f, 24.0f + hero.level * 4.0f);
+        StrikeResult r = land.strike(origin, sphericalDir(yaw, pitch), 3.2f, 24.0f + hero.level * 4.0f + upgrades[0] * 9.0f);
         if (r.hit && coop.playing()) {
             js::Value fx = js::Value::object();
             fx.set("x", r.point.x);
@@ -636,23 +701,23 @@ void AetheriaGame::pushHit(float x, float y, float w, float h, int index) {
 
 int AetheriaGame::menuItemCount() const {
     if (screen == AETH_PAUSED) return 4;
-    return runStarted ? 4 : 3;
+    return runStarted || savedRun ? 4 : 3;
 }
 
 const char* AetheriaGame::menuItemLabel(int index) const {
-    const char* online = coop.inSession() ? "ONLINE: LOBBY OEFFNEN" : "ONLINE SPIELEN";
+    const char* online = coop.inSession() ? "ONLINE: LOBBY ÖFFNEN" : "ONLINE SPIELEN";
     if (screen == AETH_PAUSED) {
         switch (index) {
         case 0: return "WEITER";
-        case 1: return "NEUES ABENTEUER";
+        case 1: return confirmNew ? "WIRKLICH NEU BEGINNEN?" : "NEUES ABENTEUER";
         case 2: return online;
         default: return "ZUR COLLECTION";
         }
     }
-    if (runStarted) {
+    if (runStarted || savedRun) {
         switch (index) {
         case 0: return "WEITERSPIELEN";
-        case 1: return "NEUES ABENTEUER";
+        case 1: return confirmNew ? "WIRKLICH NEU BEGINNEN?" : "NEUES ABENTEUER";
         case 2: return online;
         default: return "ZUR COLLECTION";
         }
@@ -666,11 +731,20 @@ const char* AetheriaGame::menuItemLabel(int index) const {
 
 void AetheriaGame::activateMenuItem(int index) {
     audio->play2D(SFX_SWITCH, 0.26f, 1.1f);
-    if (screen == AETH_PAUSED || runStarted) {
+    if (screen == AETH_PAUSED || runStarted || savedRun) {
+        if (index != 1) confirmNew = false;
         if (index == 0) {
+            if (!runStarted) {
+                if (!loadRun()) beginRun();
+                return;
+            }
             screen = AETH_PLAYING;
             window->setCursorLocked(true);
         } else if (index == 1) {
+            if (!confirmNew) {
+                confirmNew = true;
+                return;
+            }
             beginRun();
         } else if (index == 2) {
             coopMenu.open();
@@ -815,7 +889,7 @@ void AetheriaGame::applyCoopEvents() {
             continue;
         }
         if (kind == "strike") {
-            addToast("Mitspieler kaempft");
+            addToast("Mitspieler kämpft");
             continue;
         }
         if (kind == "save") {
@@ -886,7 +960,7 @@ void AetheriaGame::updateCoop(float dt, float time) {
         screen = AETH_PLAYING;
         window->setCursorLocked(true);
         coopMenu.close();
-        addToast("Koop gestartet — viel Glueck!");
+        addToast("Koop gestartet — viel Glück!");
     }
 
     if (coop.consumeSpawnSignal() && coop.playing() && runStarted && coop.spawnReady()) {
@@ -921,6 +995,8 @@ void AetheriaGame::update(float dt, float time) {
         } else {
             screen = AETH_PAUSED;
             menuIndex = 0;
+            confirmNew = false;
+            saveRun();
             hits.clear();
             window->setCursorLocked(false);
             audio->play2D(SFX_CLICK, 0.20f, 0.85f);
@@ -959,6 +1035,12 @@ void AetheriaGame::update(float dt, float time) {
     lamp.update(position + Vec3(0, eyeHeight, 0), sphericalDir(yaw, pitch),
                 normalize(cross(sphericalDir(yaw, pitch), Vec3(0, 1, 0))), dt, time,
                 length(Vec2(velocity.x, velocity.z)));
+
+    saveTimer -= dt;
+    if (saveTimer <= 0.0f) {
+        saveTimer = 25.0f;
+        saveRun();
+    }
 
     markerTimer -= dt;
     if (markerTimer <= 0.0f) {
@@ -1077,11 +1159,31 @@ void AetheriaGame::drawTracker(float w, float h) {
     char buf[220];
 
     if (tracked < 0) {
-        ui->rect(x - h * 0.012f, y - h * 0.016f, h * 0.34f, h * 0.066f, Vec4(0.04f, 0.04f, 0.05f, 0.42f));
-        ui->rect(x - h * 0.012f, y - h * 0.016f, h * 0.003f, h * 0.066f, Vec4(kDim.x, kDim.y, kDim.z, 0.6f));
-        ui->text("KEIN AUFTRAG", x, y, h * 0.020f, Vec4(kDim.x, kDim.y, kDim.z, 0.85f), ALIGN_LEFT);
-        ui->text("Bewohner mit  !  ansprechen", x, y + h * 0.030f, h * 0.017f,
-                 Vec4(kInk.x, kInk.y, kInk.z, 0.65f), ALIGN_LEFT);
+        std::string line, more;
+        if (lightReturned) {
+            line = "Das Licht brennt wieder";
+            more = "Die Welt steht dir offen";
+        } else if (lightCount() >= lightNeeded()) {
+            line = "Bring das Licht zum Schrein";
+            more = objectiveLabel;
+        } else {
+            std::snprintf(buf, sizeof(buf), "Lichtsplitter  %d von %d", lightCount(), lightNeeded());
+            line = buf;
+            more = "Bewohner mit ! ansprechen";
+        }
+        if (objectiveValid) {
+            std::snprintf(buf, sizeof(buf), "%s   %.0f m", objectiveLabel.c_str(),
+                          distance(Vec2(objectivePos.x, objectivePos.z), Vec2(position.x, position.z)));
+            more = buf;
+        }
+        float wide = std::max(ui->font().measure("DAS ERSTE LICHT", h * 0.022f, h * 0.002f),
+                              std::max(ui->font().measure(line, h * 0.017f), ui->font().measure(more, h * 0.016f)));
+        float boxW = wide + h * 0.036f;
+        ui->rect(x - h * 0.012f, y - h * 0.018f, boxW, h * 0.104f, Vec4(0.04f, 0.04f, 0.05f, 0.48f));
+        ui->rect(x - h * 0.012f, y - h * 0.018f, h * 0.004f, h * 0.104f, Vec4(kGold.x, kGold.y, kGold.z, 0.8f));
+        ui->textShadow("DAS ERSTE LICHT", x, y, h * 0.022f, kGold, ALIGN_LEFT, h * 0.002f);
+        ui->text(line, x, y + h * 0.032f, h * 0.017f, Vec4(kInk.x, kInk.y, kInk.z, 0.85f), ALIGN_LEFT);
+        ui->text(more, x, y + h * 0.058f, h * 0.016f, Vec4(kDim.x, kDim.y, kDim.z, 0.80f), ALIGN_LEFT);
         return;
     }
 
@@ -1089,7 +1191,9 @@ void AetheriaGame::drawTracker(float w, float h) {
     bool ready = q.state == QUEST_READY;
     float panelH = h * 0.128f;
 
-    ui->rect(x - h * 0.012f, y - h * 0.018f, h * 0.42f, panelH, Vec4(0.04f, 0.04f, 0.05f, 0.48f));
+    std::string taskLine = ready ? "Erledigt - bring es zu " + q.giver : q.task;
+    float wide = std::max(h * 0.40f, std::max(ui->font().measure(q.title, h * 0.022f, h * 0.002f), ui->font().measure(taskLine, h * 0.017f)) + h * 0.036f);
+    ui->rect(x - h * 0.012f, y - h * 0.018f, wide, panelH, Vec4(0.04f, 0.04f, 0.05f, 0.48f));
     ui->rect(x - h * 0.012f, y - h * 0.018f, h * 0.004f, panelH,
              ready ? Vec4(0.55f, 0.95f, 0.60f, 0.9f) : Vec4(kGold.x, kGold.y, kGold.z, 0.8f));
 
@@ -1097,9 +1201,7 @@ void AetheriaGame::drawTracker(float w, float h) {
     ui->textShadow(q.title, x, y + h * 0.022f, h * 0.022f, ready ? Vec4(0.62f, 0.96f, 0.66f, 1.0f) : kGold,
                    ALIGN_LEFT, h * 0.002f);
 
-    if (ready) std::snprintf(buf, sizeof(buf), "Erledigt - bring es zu %s", q.giver.c_str());
-    else std::snprintf(buf, sizeof(buf), "%s", q.task.c_str());
-    ui->text(buf, x, y + h * 0.054f, h * 0.017f, Vec4(kInk.x, kInk.y, kInk.z, 0.85f), ALIGN_LEFT);
+    ui->text(taskLine, x, y + h * 0.054f, h * 0.017f, Vec4(kInk.x, kInk.y, kInk.z, 0.85f), ALIGN_LEFT);
 
     if (!ready && q.needed > 1) {
         float barW = h * 0.28f;
@@ -1289,11 +1391,11 @@ void AetheriaGame::drawMenu(float w, float h) {
     }
 
     char buf[128];
-    std::snprintf(buf, sizeof(buf), "%d DOERFER    %d ORTE    %d PFLANZEN",
+    std::snprintf(buf, sizeof(buf), "%d DÖRFER    %d ORTE    %d PFLANZEN",
                   (int)land.settlements().size(), (int)land.landmarks().size(), land.floraCount());
     ui->text(buf, x, h * 0.815f, h * 0.017f, Vec4(kDim.x, kDim.y, kDim.z, 0.42f), ALIGN_LEFT, h * 0.006f);
 
-    ui->text("MAUS ODER PFEILTASTEN    ENTER WAEHLEN    F11 VOLLBILD", w * 0.5f, h - h * 0.055f, h * 0.017f,
+    ui->text("MAUS ODER PFEILTASTEN    ENTER WÄHLEN    F11 VOLLBILD", w * 0.5f, h - h * 0.055f, h * 0.017f,
              Vec4(kDim.x, kDim.y, kDim.z, 0.42f), ALIGN_CENTER, h * 0.006f);
 }
 

@@ -14,6 +14,7 @@ import ModelPicker from "./components/ModelPicker";
 import VoiceIndicator, { VoiceUiState } from "./components/VoiceIndicator";
 import ApprovalDialog, { ApprovalRequest } from "./components/ApprovalDialog";
 import SettingsMenu from "./components/SettingsMenu";
+import ConnectionsModal from "./components/ConnectionsModal";
 import AccountsModal from "./components/AccountsModal";
 import CodeAgent from "./components/CodeAgent";
 import PetConfig from "./components/PetConfig";
@@ -61,7 +62,7 @@ import AgentenDock from "./components/agenten/AgentenDock";
 import StartHero from "./components/StartHero";
 import { harnessRequest } from "./lib/harness";
 import { appBefehl, dateiKarte } from "./lib/api";
-import type { JonDatei, Steuerung } from "./lib/api";
+import type { JonDatei, Steuerung, UserSettings } from "./lib/api";
 import {
   ConversationSummary,
   P2PIdentity,
@@ -314,6 +315,10 @@ export default function App() {
   const [werkzeugeOpen, setWerkzeugeOpen] = useState<string | null>(null);
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [verbindungen, setVerbindungen] = useState<UserSettings | null>(null);
+  const verbindungenOeffnen = () => {
+    void getUserSettings().then(setVerbindungen).catch(() => {});
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [toolsQuery, setToolsQuery] = useState("");
@@ -1601,6 +1606,10 @@ export default function App() {
       setWerkzeugeOpen("");
       return;
     }
+    if (command === "/verbindungen" || command === "/telegram") {
+      verbindungenOeffnen();
+      return;
+    }
     if (
       command === "/handy" ||
       command === "/android" ||
@@ -2314,6 +2323,7 @@ Diese Datei liegt auf dem PC unter: ${a.pfad}` : "")
                         {
                           title: t("tools_pc"),
                           items: [
+                            { icon: "🔌", label: "Verbindungen", hint: "Telegram, Mail, Kalender", act: verbindungenOeffnen },
                             { icon: "📱", label: "Handy & Geräte", hint: "/handy", act: () => setWerkzeugeOpen("handy") },
                             { icon: "🧰", label: "Alle Werkzeuge", hint: "/werkzeuge", act: () => setWerkzeugeOpen("") },
                             { icon: "🔍", label: "Bildschirm erklären", hint: "Strg+Alt+E", act: () => setExplainOpen(true) },
@@ -2332,7 +2342,15 @@ Diese Datei liegt auf dem PC unter: ${a.pfad}` : "")
                             ...spiele.map((spiel) => ({
                               icon: spiel.icon || "🎮",
                               label: spiel.titel,
-                              act: () => setGamesOpen(spiel.id),
+                              hint: spiel.typ === "link" ? spiel.herausgeber || undefined : undefined,
+                              act: () => {
+                                if (spiel.typ === "link" && spiel.url) {
+                                  const fenster = window.open(spiel.url, "_blank");
+                                  if (fenster) fenster.opener = null;
+                                } else {
+                                  setGamesOpen(spiel.id);
+                                }
+                              },
                             })),
                           ],
                         },
@@ -2635,6 +2653,7 @@ Diese Datei liegt auf dem PC unter: ${a.pfad}` : "")
         />
       )}
       {vaultOpen && <Vault onClose={() => setVaultOpen(false)} />}
+      {verbindungen && <ConnectionsModal settings={verbindungen} onClose={() => setVerbindungen(null)} />}
       {searchOpen && (
         <Search
           onOpenConversation={(id) => void loadConversation(id)}

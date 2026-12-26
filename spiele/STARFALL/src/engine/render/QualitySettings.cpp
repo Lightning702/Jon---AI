@@ -26,24 +26,26 @@ QualitySettings QualitySettings::fromPreset(QualityPreset preset) {
         case QualityPreset::Sparmodus:
             settings.sceneResolutionScale = 0.62f;
             settings.blackHoleResolutionScale = 0.28f;
-            settings.blackHoleMaximumSteps = 96;
+            settings.blackHoleMaximumSteps = 150;
             settings.blackHoleStepFraction = 0.062f;
             settings.blackHoleIntegratorOrder = 1;
             settings.skyDetail = 0;
             settings.bloomEnabled = false;
             settings.bloomLevels = 0;
+            settings.gasSamples = 1;
             settings.filmGrain = 0.0f;
             settings.chromaticAberration = 0.0f;
             break;
         case QualityPreset::Niedrig:
             settings.sceneResolutionScale = 0.80f;
             settings.blackHoleResolutionScale = 0.36f;
-            settings.blackHoleMaximumSteps = 160;
+            settings.blackHoleMaximumSteps = 210;
             settings.blackHoleStepFraction = 0.042f;
             settings.blackHoleIntegratorOrder = 1;
             settings.skyDetail = 1;
             settings.bloomEnabled = true;
             settings.bloomLevels = 2;
+            settings.gasSamples = 1;
             settings.filmGrain = 0.008f;
             settings.chromaticAberration = 0.0008f;
             break;
@@ -55,6 +57,7 @@ QualitySettings QualitySettings::fromPreset(QualityPreset preset) {
             settings.blackHoleIntegratorOrder = 2;
             settings.skyDetail = 2;
             settings.bloomLevels = 4;
+            settings.gasSamples = 2;
             break;
         case QualityPreset::Hoch:
             settings.sceneResolutionScale = 1.0f;
@@ -63,6 +66,7 @@ QualitySettings QualitySettings::fromPreset(QualityPreset preset) {
             settings.blackHoleStepFraction = 0.020f;
             settings.blackHoleIntegratorOrder = 2;
             settings.skyDetail = 2;
+            settings.gasSamples = 3;
             settings.bloomLevels = 5;
             break;
         case QualityPreset::Ultra:
@@ -72,6 +76,7 @@ QualitySettings QualitySettings::fromPreset(QualityPreset preset) {
             settings.blackHoleStepFraction = 0.014f;
             settings.blackHoleIntegratorOrder = 2;
             settings.skyDetail = 2;
+            settings.gasSamples = 4;
             settings.bloomLevels = 5;
             settings.filmGrain = 0.020f;
             settings.chromaticAberration = 0.0018f;

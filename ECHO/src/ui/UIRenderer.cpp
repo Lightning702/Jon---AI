@@ -7,7 +7,7 @@ namespace echo {
 
 bool UIRenderer::init() {
     if (!shader.loadFromFiles("shaders/ui.vert", "shaders/ui.frag")) return false;
-    fontData.build(40);
+    fontData.build(64);
 
     glGenVertexArrays(1, &vao);
     glBindVertexArray(vao);
@@ -168,11 +168,10 @@ void UIRenderer::text(const std::string& s, float x, float y, float size, const 
     if (align == ALIGN_CENTER) cursor -= total * 0.5f;
     else if (align == ALIGN_RIGHT) cursor -= total;
 
-    for (char c : s) {
+    for (char c : Font::decode(s)) {
         const Glyph& g = fontData.glyph(c);
         if (!g.empty) {
-            float gw = g.width * size;
-            pushQuad(cursor, y, gw, size, g.u0, g.v0, g.u1, g.v1, color);
+            pushQuad(cursor + g.xOffset * size, y + g.yOffset * size, g.width * size, g.height * size, g.u0, g.v0, g.u1, g.v1, color);
         }
         cursor += g.advance * size + tracking;
     }

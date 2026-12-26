@@ -17,7 +17,6 @@ contextBridge.exposeInMainWorld("jon", {
   close: () => ipcRenderer.invoke("window:close"),
   hide: () => ipcRenderer.invoke("window:hide"),
   installUpdate: (path) => ipcRenderer.invoke("update:install", path),
-  moveBy: (dx, dy) => ipcRenderer.invoke("window:moveBy", dx, dy),
   pickFolder: () => ipcRenderer.invoke("dialog:openFolder"),
   openVscode: (folder) => ipcRenderer.invoke("shell:openVscode", folder),
   togglePet: () => ipcRenderer.invoke("pet:toggle"),

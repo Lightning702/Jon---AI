@@ -6,6 +6,8 @@
 #include "RenderTarget.hpp"
 #include "Shader.hpp"
 
+#include <array>
+
 namespace sf {
 
 struct BlackHoleRenderParameters {
@@ -30,6 +32,17 @@ struct BlackHoleRenderParameters {
     f32 accumulationResolutionScale = 1.0f;
     u32 accumulationLimit = 192;
     bool accumulate = false;
+    bool flowing = false;
+    f32 flowingWeight = 0.16f;
+    bool cinematicColors = true;
+    f32 skyBrightness = 1.0f;
+    f32 flare = 0.0f;
+    i32 gasSamples = 2;
+    u32 starCount = 0;
+    Vec4 starShell = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
+    std::array<Vec4, 18> starParcels{};
+    std::array<f32, 18> starTemperatures{};
+    std::array<f32, 18> starBrightness{};
 };
 
 class BlackHolePass {
@@ -59,6 +72,14 @@ public:
     static f64 timeDilationFactor(f64 radiusInGravitationalRadii, f64 spin);
 
 private:
+    void refreshTemperatureProfile(f32 innerRadius, f32 outerRadius, f32 spin);
+
+    GLuint turbulenceTexture = 0;
+    GLuint profileTexture = 0;
+    f32 profileInner = -1.0f;
+    f32 profileOuter = -1.0f;
+    f32 profileSpin = -1.0f;
+    u32 frameIndex = 0;
     Shader shader;
     RenderTarget target;
     FullscreenTriangle triangle;

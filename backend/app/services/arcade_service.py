@@ -2,17 +2,22 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import socket
 import subprocess
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
-from app.core.config import FROZEN, ROOT_DIR
+from app.core.config import DATA_DIR, FROZEN, ROOT_DIR
 
 MANIFEST_NAMEN = ("jon-spiele.json", "jon-games.json")
 CACHE_SEKUNDEN = 5.0
 START_PRUEFUNG = 0.6
 BAU_TIMEOUT = 900
+DIENST_WARTEN = 25.0
+DIENST_LEERLAUF = 900
 
 EINGEBAUTE_SPIELE: list[dict] = []
 
@@ -82,6 +87,9 @@ def _eintrag(ordner: Path, manifest: dict, roh: dict) -> dict | None:
     if not spiel_id or not titel:
         return None
     typ = _text(roh.get("typ") or roh.get("type"), "nativ").lower()
+    url = _text(roh.get("url"))
+    if typ == "link" and not url.lower().startswith(("https://", "http://")):
+        return None
     exe = _text(roh.get("exe"))
     args = [str(a) for a in roh.get("args", []) if isinstance(a, (str, int, float))]
     bauen = _text(roh.get("bauen") or manifest.get("bauen"))
@@ -97,14 +105,51 @@ def _eintrag(ordner: Path, manifest: dict, roh: dict) -> dict | None:
         "version": _text(roh.get("version") or manifest.get("version")),
         "herausgeber": _text(roh.get("herausgeber") or manifest.get("herausgeber")),
         "sammlung": _text(manifest.get("sammlung")),
-        "typ": "web" if typ == "web" else "nativ",
+        "typ": typ if typ in ("web", "link", "dienst") else "nativ",
         "pfad": _text(roh.get("pfad")),
+        "url": url if typ == "link" else "",
         "ordner": ordner,
         "exe": ordner / exe if exe else None,
+        "server": ordner / _text(roh.get("server")) if _text(roh.get("server")) else None,
+        "port": int(roh.get("port")) if str(roh.get("port", "")).isdigit() else 8770,
         "args": args,
         "bauen": ordner / bauen if bauen else None,
         "vorschau": ordner / vorschau if vorschau else None,
     }
+
+
+def _node_befehl() -> tuple[list[str], dict[str, str]] | None:
+    als_node = {"ELECTRON_RUN_AS_NODE": "1"}
+    name = "Jon.exe" if os.name == "nt" else "jon"
+    if FROZEN:
+        for ordner in list(ROOT_DIR.parents)[:3]:
+            if (ordner / name).is_file() and (ordner / "resources").is_dir():
+                return [str(ordner / name)], als_node
+    node = shutil.which("node")
+    if node:
+        return [node], {}
+    electron = ROOT_DIR / "frontend" / "node_modules" / "electron" / "dist" / ("electron.exe" if os.name == "nt" else "electron")
+    if electron.is_file():
+        return [str(electron)], als_node
+    return None
+
+
+def _dienst_antwortet(port: int, kennung: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/gesund", timeout=1.5) as antwort:
+            daten = json.loads(antwort.read(4096))
+        return isinstance(daten, dict) and _text(daten.get("spiel")).lower() == kennung
+    except (OSError, ValueError):
+        return False
+
+
+def _port_frei(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
 
 
 def _manifest_lesen(ordner: Path) -> list[dict]:
@@ -135,6 +180,8 @@ class ArcadeService:
         self._lock = threading.RLock()
         self._prozesse: dict[str, subprocess.Popen] = {}
         self._bauten: dict[str, dict] = {}
+        self._ports: dict[str, int] = {}
+        self._startsperre = threading.Lock()
         self._cache: list[dict] = []
         self._cache_zeit = 0.0
 
@@ -157,6 +204,7 @@ class ArcadeService:
                     eintrag.setdefault("ordner", ROOT_DIR)
                     eintrag.setdefault("exe", None)
                     eintrag.setdefault("args", [])
+                    eintrag.setdefault("server", None)
                     eintrag.setdefault("bauen", None)
                     eintrag.setdefault("vorschau", None)
                     eintrag.setdefault("sammlung", "")
@@ -190,7 +238,15 @@ class ArcadeService:
             return dict(self._bauten.get(spiel_id) or {})
 
     def _status(self, eintrag: dict) -> tuple[str, str]:
-        if eintrag["typ"] == "web":
+        if eintrag["typ"] in ("web", "link"):
+            return "bereit", ""
+        if eintrag["typ"] == "dienst":
+            if self._laeuft(eintrag["id"]):
+                return "laeuft", "Der Spielserver läuft auf diesem PC."
+            if not eintrag.get("server") or not eintrag["server"].is_file():
+                return "fehlt", "Der Spielserver fehlt."
+            if not _node_befehl():
+                return "nicht_verfuegbar", "Dafür wird Node.js oder die installierte Jon-App gebraucht."
             return "bereit", ""
         bau = self._bau_stand(eintrag["id"])
         if bau.get("status") == "baut":
@@ -227,6 +283,7 @@ class ArcadeService:
             "sammlung": eintrag["sammlung"],
             "typ": eintrag["typ"],
             "pfad": eintrag["pfad"],
+            "url": eintrag.get("url", ""),
             "status": status,
             "hinweis": hinweis,
             "vorschau": bool(eintrag.get("vorschau") and eintrag["vorschau"].exists()),
@@ -248,6 +305,12 @@ class ArcadeService:
         eintrag = self._finden(spiel_id)
         if eintrag["typ"] == "web":
             return {"id": eintrag["id"], "typ": "web", "pfad": eintrag["pfad"], "status": "bereit"}
+        if eintrag["typ"] == "link":
+            return {"id": eintrag["id"], "typ": "link", "url": eintrag["url"], "status": "bereit"}
+
+        if eintrag["typ"] == "dienst":
+            with self._startsperre:
+                return self._dienst_starten(eintrag)
 
         if self._laeuft(eintrag["id"]):
             return {"id": eintrag["id"], "typ": "nativ", "status": "laeuft",
@@ -299,6 +362,68 @@ class ArcadeService:
             "pid": prozess.pid,
             "hinweis": f"{eintrag['titel']} läuft jetzt in einem eigenen Fenster.",
         }
+
+    def _dienst_starten(self, eintrag: dict) -> dict:
+        kennung = eintrag["id"]
+
+        def fertig(port: int) -> dict:
+            return {
+                "id": kennung,
+                "typ": "dienst",
+                "status": "laeuft",
+                "url": f"http://127.0.0.1:{port}/?jonspiel={kennung}",
+                "hinweis": f"{eintrag['titel']} ist offen.",
+            }
+
+        port = self._ports.get(kennung)
+        if port and self._laeuft(kennung) and _dienst_antwortet(port, kennung):
+            return fertig(port)
+        server = eintrag.get("server")
+        if not server or not server.is_file():
+            raise SpielFehler(f"Der Spielserver von {eintrag['titel']} fehlt.")
+        node = _node_befehl()
+        if not node:
+            raise SpielFehler(f"{eintrag['titel']} braucht Node.js oder die installierte Jon-App.")
+        port = next((p for p in range(eintrag["port"], eintrag["port"] + 20) if _port_frei(p)), None)
+        if not port:
+            raise SpielFehler(f"Für {eintrag['titel']} ist kein Anschluss frei.")
+        daten = DATA_DIR / "spiele" / kennung
+        daten.mkdir(parents=True, exist_ok=True)
+        protokoll = daten / "server.log"
+        befehl, umgebung = node
+        optionen: dict = {}
+        if os.name == "nt":
+            optionen["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            optionen["start_new_session"] = True
+        try:
+            with protokoll.open("wb") as ausgabe:
+                prozess = subprocess.Popen(
+                    [*befehl, str(server), "--port", str(port), "--daten", str(daten),
+                     "--leerlauf", str(DIENST_LEERLAUF), "--eltern", str(os.getpid()), *eintrag["args"]],
+                    cwd=str(eintrag["ordner"]),
+                    env={**os.environ, **umgebung},
+                    stdin=subprocess.DEVNULL,
+                    stdout=ausgabe,
+                    stderr=subprocess.STDOUT,
+                    close_fds=True,
+                    **optionen,
+                )
+        except OSError as fehler:
+            raise SpielFehler(f"{eintrag['titel']} konnte nicht gestartet werden: {fehler}") from fehler
+        ende = time.time() + DIENST_WARTEN
+        while time.time() < ende:
+            if prozess.poll() is not None:
+                break
+            if _dienst_antwortet(port, kennung):
+                with self._lock:
+                    self._prozesse[kennung] = prozess
+                    self._ports[kennung] = port
+                return fertig(port)
+            time.sleep(0.15)
+        if prozess.poll() is None:
+            prozess.kill()
+        raise SpielFehler(f"Der Spielserver von {eintrag['titel']} ist nicht gestartet. Details stehen in {protokoll}.")
 
     def stoppen(self, spiel_id: str) -> dict:
         eintrag = self._finden(spiel_id)

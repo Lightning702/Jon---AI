@@ -125,7 +125,7 @@ int bezirkAn(int x, int z, unsigned saat) {
 const char* bezirkText(int bezirk) {
     switch (bezirk) {
         case 1: return "Wald";
-        case 2: return "Wueste";
+        case 2: return "Wüste";
         case 3: return "Schneeland";
         case 4: return "Gebirge";
         default: return "Ebene";
@@ -136,11 +136,19 @@ void Welt::beginnen(unsigned saat) {
     saatwert = saat ? saat : 1337u;
     rauschenSaat(saatwert);
     freigeben();
+    notizen.clear();
+    vorgaben.clear();
+    bauplan = reiseplan(saatwert);
+    for (const Vorgabe& v : bauplan.bloecke) {
+        vorgaben[schluessel(teilenAb(v.x, CHUNK), teilenAb(v.z, CHUNK))].push_back(
+            {stelleIn(restVon(v.x, CHUNK), v.y, restVon(v.z, CHUNK)), v.block});
+    }
 }
 
 void Welt::freigeben() {
     for (auto& eintrag : felder) {
         eintrag.second->fest.freigeben();
+        eintrag.second->gruen.freigeben();
         eintrag.second->fluessig.freigeben();
     }
     felder.clear();
@@ -224,6 +232,15 @@ void Welt::feldFuellen(Feld& feld) {
         }
     }
     feld.gipfel = hoechste + 1 < HOEHE ? hoechste + 1 : HOEHE - 1;
+
+    auto vor = vorgaben.find(schluessel(feld.cx, feld.cz));
+    if (vor != vorgaben.end()) {
+        for (const auto& vorgabe : vor->second) {
+            feld.daten[vorgabe.first] = vorgabe.second;
+            int y = vorgabe.first / 256;
+            if (vorgabe.second != LUFT && y > feld.gipfel) feld.gipfel = y;
+        }
+    }
 
     auto es = notizen.find(schluessel(feld.cx, feld.cz));
     if (es != notizen.end()) {
@@ -323,12 +340,70 @@ float Welt::eckenLicht(int x, int y, int z, int dx, int dy, int dz, int achse) c
     bool ecke = istFest(block(x + seiteA[0] + seiteB[0], y + seiteA[1] + seiteB[1],
                               z + seiteA[2] + seiteB[2]));
     int summe = (a ? 1 : 0) + (b ? 1 : 0) + ((a && b) ? 1 : (ecke ? 1 : 0));
-    return 1.0f - static_cast<float>(summe) * 0.17f;
+    return 1.0f - static_cast<float>(summe) * 0.2f;
+}
+
+float Welt::wassertiefe(int x, int z) const {
+    for (int k = 0; k < 8; ++k) {
+        if (block(x, MEER - k, z) != WASSER) return static_cast<float>(k) / 8.0f;
+    }
+    return 1.0f;
+}
+
+void Welt::bewuchs(Bauer& gruen, int x, int y, int z, unsigned char id) const {
+    auto blatt = [&](Vec3 fuss, float gierung, float breite, float hoehe, int kachel, float hell, float unten, float wehen) {
+        Vec3 quer(std::cos(gierung) * breite * 0.5f, 0.0f, std::sin(gierung) * breite * 0.5f);
+        Vec3 normale(-std::sin(gierung), 0.0f, std::cos(gierung));
+        Vec3 hoch(0.0f, hoehe, 0.0f);
+        const Vec3 orte[4] = {fuss - quer, fuss + quer, fuss + quer + hoch, fuss - quer + hoch};
+        const Vec2 bilder[4] = {Atlas::bildpunkt(kachel, 0.0f, 1.0f), Atlas::bildpunkt(kachel, 1.0f, 1.0f),
+                                Atlas::bildpunkt(kachel, 1.0f, 0.0f), Atlas::bildpunkt(kachel, 0.0f, 0.0f)};
+        for (int k : {0, 1, 2, 0, 2, 3}) {
+            float licht = k < 2 ? hell * unten : hell;
+            gruen.ecke(orte[k], normale, Vec3(licht, licht, licht), 2.0f + (k < 2 ? wehen * 0.35f : wehen), bilder[k]);
+        }
+    };
+    const float mx = static_cast<float>(x) + 0.5f;
+    const float mz = static_cast<float>(z) + 0.5f;
+    const float fy = static_cast<float>(y);
+    float a = streu2(x * 3 + y * 11, z * 5 - y * 7, saatwert + 5u);
+    float b = streu2(x * 7 - y * 3, z * 3 + y * 5, saatwert + 9u);
+    if (id == LAUB) {
+        bool aussen = istLuft(block(x, y + 1, z)) || istLuft(block(x, y - 1, z)) || istLuft(block(x + 1, y, z)) ||
+                      istLuft(block(x - 1, y, z)) || istLuft(block(x, y, z + 1)) || istLuft(block(x, y, z - 1));
+        if (!aussen) return;
+        float hell = istLuft(block(x, y + 1, z)) ? 1.0f : 0.78f;
+        float w = a * 1.4f;
+        for (int k = 0; k < 3; ++k) {
+            blatt(Vec3(mx + (b - 0.5f) * 0.3f, fy - 0.5f, mz + (a - 0.5f) * 0.3f), w + static_cast<float>(k) * 1.05f, 2.15f + b * 0.3f, 2.0f, LAUBWERK, hell, 0.8f, 0.5f);
+        }
+        return;
+    }
+    if ((id != GRAS && id != SAND) || !istLuft(block(x, y + 1, z))) return;
+    if (id == SAND) {
+        if (y > MEER + 2 && a < 0.022f) {
+            for (int k = 0; k < 2; ++k) blatt(Vec3(mx, fy + 1.0f, mz), b * 3.0f + static_cast<float>(k) * 1.57f, 0.95f, 0.85f, DISTEL, 1.0f, 0.6f, 0.5f);
+        }
+        return;
+    }
+    float dichte = rauschen2(static_cast<float>(x) * 0.09f, static_cast<float>(z) * 0.09f) * 0.5f + 0.5f;
+    if (a < 0.12f + dichte * 0.62f) {
+        float hoch = 0.34f + b * 0.34f + dichte * 0.22f;
+        for (int k = 0; k < 2; ++k) {
+            blatt(Vec3(mx + (b - 0.5f) * 0.35f, fy + 0.98f, mz + (a - 0.5f) * 0.35f), a * 9.0f + static_cast<float>(k) * 1.4f, 1.05f, hoch, HALME, 1.0f, 0.62f, 1.0f);
+        }
+    } else if (a > 0.968f - dichte * 0.03f) {
+        int sorte = dichte > 0.62f ? BLUME_BLAU : (b < 0.5f ? BLUME_ROT : BLUME_GELB);
+        for (int k = 0; k < 2; ++k) {
+            blatt(Vec3(mx + (b - 0.5f) * 0.4f, fy + 0.98f, mz), b * 5.0f + static_cast<float>(k) * 1.57f, 0.72f, 0.72f, sorte, 1.0f, 0.7f, 1.0f);
+        }
+    }
 }
 
 void Welt::netzBauen(Feld& feld) {
     Bauer fest;
     Bauer nass;
+    Bauer gruen;
     const int basisX = feld.cx * CHUNK;
     const int basisZ = feld.cz * CHUNK;
     const int nachbarn[6][3] = {{0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}};
@@ -350,16 +425,26 @@ void Welt::netzBauen(Feld& feld) {
                     Vec3 c(static_cast<float>(x) + 1.0f, hoehe, static_cast<float>(z) + 1.0f);
                     Vec3 d(static_cast<float>(x), hoehe, static_cast<float>(z) + 1.0f);
                     Vec3 oben(0.0f, 1.0f, 0.0f);
-                    Vec3 weiss(1.0f, 1.0f, 1.0f);
-                    nass.ecke(a, oben, weiss, 0.85f, Atlas::bildpunkt(art.oben, 0.0f, 0.0f));
-                    nass.ecke(d, oben, weiss, 0.85f, Atlas::bildpunkt(art.oben, 0.0f, 1.0f));
-                    nass.ecke(c, oben, weiss, 0.85f, Atlas::bildpunkt(art.oben, 1.0f, 1.0f));
-                    nass.ecke(a, oben, weiss, 0.85f, Atlas::bildpunkt(art.oben, 0.0f, 0.0f));
-                    nass.ecke(c, oben, weiss, 0.85f, Atlas::bildpunkt(art.oben, 1.0f, 1.0f));
-                    nass.ecke(b, oben, weiss, 0.85f, Atlas::bildpunkt(art.oben, 1.0f, 0.0f));
+                    auto tief = [&](int ex, int ez) {
+                        float w = 1.0f;
+                        if (y != MEER) return 0.5f;
+                        for (int k = 0; k < 4; ++k) w = std::min(w, wassertiefe(ex - (k & 1), ez - (k >> 1)));
+                        return w;
+                    };
+                    Vec3 ta(tief(x, z), 0.0f, 0.0f);
+                    Vec3 tb(tief(x + 1, z), 0.0f, 0.0f);
+                    Vec3 tc(tief(x + 1, z + 1), 0.0f, 0.0f);
+                    Vec3 td(tief(x, z + 1), 0.0f, 0.0f);
+                    nass.ecke(a, oben, ta);
+                    nass.ecke(d, oben, td);
+                    nass.ecke(c, oben, tc);
+                    nass.ecke(a, oben, ta);
+                    nass.ecke(c, oben, tc);
+                    nass.ecke(b, oben, tb);
                     continue;
                 }
 
+                bewuchs(gruen, x, y, z, id);
                 for (int seite = 0; seite < 6; ++seite) {
                     int nx = x + nachbarn[seite][0];
                     int ny = y + nachbarn[seite][1];
@@ -449,6 +534,7 @@ void Welt::netzBauen(Feld& feld) {
         }
     }
     feld.fest.hochladen(fest);
+    feld.gruen.hochladen(gruen);
     feld.fluessig.hochladen(nass);
     feld.schmutzig = false;
     feld.gebaut = true;
@@ -493,6 +579,7 @@ void Welt::umgebungPflegen(Vec3 spieler, int radius, int erzeugeJeBild, int netz
         int dz = std::abs(es->second->cz - mz);
         if (std::max(dx, dz) > grenze) {
             es->second->fest.freigeben();
+            es->second->gruen.freigeben();
             es->second->fluessig.freigeben();
             es = felder.erase(es);
         } else {
@@ -501,7 +588,8 @@ void Welt::umgebungPflegen(Vec3 spieler, int radius, int erzeugeJeBild, int netz
     }
 }
 
-void Welt::zeichnen(Maler& maler, Vec3 auge, float sichtweite) const {
+void Welt::zeichnen(Lichtmaler& maler, Vec3 auge, float sichtweite) const {
+    maler.stoff(Stoff::Block);
     maler.modell(einheit());
     gezeichnet = 0;
     for (const auto& eintrag : felder) {
@@ -513,9 +601,21 @@ void Welt::zeichnen(Maler& maler, Vec3 auge, float sichtweite) const {
         maler.zeichnen(feld.fest);
         ++gezeichnet;
     }
+    glDisable(GL_CULL_FACE);
+    for (const auto& eintrag : felder) {
+        const Feld& feld = *eintrag.second;
+        if (!feld.gebaut) continue;
+        float mx = static_cast<float>(feld.cx * CHUNK + CHUNK / 2) - auge.x;
+        float mz = static_cast<float>(feld.cz * CHUNK + CHUNK / 2) - auge.z;
+        if (std::sqrt(mx * mx + mz * mz) > sichtweite + CHUNK) continue;
+        maler.zeichnen(feld.gruen);
+    }
+    glEnable(GL_CULL_FACE);
+    maler.stoff(Stoff::Modell);
 }
 
-void Welt::zeichnenWasser(Maler& maler, Vec3 auge, float sichtweite) const {
+void Welt::zeichnenWasser(Lichtmaler& maler, Vec3 auge, float sichtweite) const {
+    maler.stoff(Stoff::Wasser);
     maler.modell(einheit());
     for (const auto& eintrag : felder) {
         const Feld& feld = *eintrag.second;
@@ -525,6 +625,7 @@ void Welt::zeichnenWasser(Maler& maler, Vec3 auge, float sichtweite) const {
         if (std::sqrt(mx * mx + mz * mz) > sichtweite + CHUNK) continue;
         maler.zeichnen(feld.fluessig);
     }
+    maler.stoff(Stoff::Modell);
 }
 
 Treffer Welt::strahl(Vec3 start, Vec3 richtung, float weite) const {
@@ -588,8 +689,8 @@ size_t Welt::aenderungen() const {
     return summe;
 }
 
-bool Welt::speichern(const std::string& pfad) const {
-    std::string text = "saat " + std::to_string(saatwert) + "\n";
+bool Welt::speichern(const std::string& pfad, const std::string& zusatz) const {
+    std::string text = "saat " + std::to_string(saatwert) + "\n" + zusatz;
     char zeile[80];
     for (const auto& eintrag : notizen) {
         int cx = feldX(eintrag.first);
@@ -619,7 +720,6 @@ bool Welt::laden(const std::string& pfad) {
         }
     }
     beginnen(gespeichert);
-    notizen.clear();
     for (const std::string& roh : zeilen) {
         std::string zeile = fw::putzen(roh);
         if (zeile.rfind("b ", 0) != 0) continue;
@@ -628,7 +728,7 @@ bool Welt::laden(const std::string& pfad) {
         int z = 0;
         int id = 0;
         if (std::sscanf(zeile.c_str() + 2, "%d %d %d %d", &x, &y, &z, &id) != 4) continue;
-        if (y < 0 || y >= HOEHE) continue;
+        if (y < 0 || y >= HOEHE || id < 0 || id >= BLOCK_ANZAHL) continue;
         notizen[schluessel(teilenAb(x, CHUNK), teilenAb(z, CHUNK))].push_back(
             {stelleIn(restVon(x, CHUNK), y, restVon(z, CHUNK)), static_cast<unsigned char>(id)});
     }

@@ -25,7 +25,7 @@ const char* kCircleNames[] = { "Steinkreis Hall", "Ring der Wache", "Sieben Stei
 
 const char* kHarvestNames[FLORA_COUNT] = {
     "Kiefernharz", "Laub", "Goldlaub", "Trockenholz", "Beerenranke", "Silberfarn",
-    "Gras", "Sonnenbluete", "Stein", "Fels", "Leuchtpilz", "Klangkristall"
+    "Gras", "Sonnenblüte", "Stein", "Fels", "Leuchtpilz", "Klangkristall"
 };
 
 bool harvestable(int type) {
@@ -282,6 +282,63 @@ void AetheriaWorld::buildFloraMeshes() {
     buildMushroom(flora[FLORA_MUSHROOM], rng);
     buildCrystal(flora[FLORA_CRYSTAL], rng);
     buildCreature(creatureMesh);
+    loadModelMeshes();
+}
+
+void AetheriaWorld::loadModelMeshes() {
+    for (int i = 0; i < SPECIES_COUNT; i++) creatures[i].parts.clear();
+    if (!book) return;
+
+    auto plant = [&](int type, std::initializer_list<std::pair<const char*, float>> kinds, float closeRange, float radius) {
+        FloraMesh& fm = flora[type];
+        fm.close.clear();
+        fm.distant.clear();
+        fm.sizes.clear();
+        for (const auto& k : kinds) {
+            Ref<Mesh> a = std::make_shared<Mesh>();
+            if (!book->fill(k.first, *a)) continue;
+            Ref<Mesh> b = std::make_shared<Mesh>();
+            if (!book->fill(std::string(k.first) + "__f", *b)) b = a;
+            fm.close.push_back(a);
+            fm.distant.push_back(b);
+            fm.sizes.push_back(k.second);
+        }
+        if (fm.close.empty()) return;
+        fm.closeRange = closeRange;
+        fm.collisionRadius = radius;
+    };
+
+    plant(FLORA_PINE, { { "baum_tanne", 0.86f }, { "baum_fichte", 0.72f } }, 20.0f, 0.32f);
+    plant(FLORA_BROADLEAF, { { "baum_eiche", 0.95f }, { "baum_ahorn", 0.82f }, { "baum_birke", 0.90f } }, 16.0f, 0.36f);
+    plant(FLORA_GOLDEN_TREE, { { "baum_herbst", 1.0f } }, 16.0f, 0.36f);
+    plant(FLORA_DEAD_TREE, { { "totbaum", 1.0f } }, 18.0f, 0.30f);
+    plant(FLORA_BUSH, { { "busch_rund", 1.0f }, { "busch_beere", 0.95f } }, 9.0f, 0.0f);
+    plant(FLORA_FERN, { { "farn", 0.9f } }, 16.0f, 0.0f);
+    plant(FLORA_GRASS, { { "gras", 1.1f } }, 40.0f, 0.0f);
+    plant(FLORA_FLOWER, { { "blume", 1.0f } }, 40.0f, 0.0f);
+    plant(FLORA_ROCK, { { "fels_klein", 1.0f }, { "fels_mittel", 0.62f } }, 18.0f, 0.0f);
+    plant(FLORA_BOULDER, { { "fels_gross", 0.92f } }, 26.0f, 1.25f);
+    plant(FLORA_MUSHROOM, { { "pilz", 0.9f } }, 10.0f, 0.0f);
+    plant(FLORA_CRYSTAL, { { "kristall", 1.0f } }, 30.0f, 0.0f);
+
+    const char* names[SPECIES_COUNT] = { "hase", "schleim", "kobold", "kaefer", "geist", "schaf", "huhn", "mimi", "ruru", "nino" };
+    const float scales[SPECIES_COUNT] = { 1.45f, 1.15f, 1.10f, 1.60f, 1.15f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+    const std::pair<const char*, int> roles[] = {
+        { "koerper", 0 }, { "kopf", 1 }, { "beinVL", 2 }, { "beinHR", 2 }, { "beinL", 2 },
+        { "beinVR", 3 }, { "beinHL", 3 }, { "beinR", 3 }, { "armL", 4 }, { "armR", 5 }, { "schwanz", 6 }
+    };
+    for (int i = 0; i < SPECIES_COUNT; i++) {
+        creatures[i].scale = scales[i];
+        for (const auto& role : roles) {
+            std::string id = std::string(names[i]) + "." + role.first;
+            CreaturePart part;
+            part.mesh = std::make_shared<Mesh>();
+            if (!book->fill(id, *part.mesh)) continue;
+            part.pivot = book->pivot(id);
+            part.role = role.second;
+            creatures[i].parts.push_back(part);
+        }
+    }
 }
 
 void AetheriaWorld::scatterFlora(Rng& rng) {
@@ -413,7 +470,7 @@ void AetheriaWorld::addBuilding(int type, const Vec3& pos, float yaw, float scal
         BoxCollider box;
         box.center = Vec2(pos.x, pos.z);
         box.half = bm.blockHalf * scale;
-        box.sinYaw = std::sin(yaw);
+        box.sinYaw = -std::sin(yaw);
         box.cosYaw = std::cos(yaw);
         boxes.push_back(box);
     }
@@ -446,7 +503,9 @@ void AetheriaWorld::clearFloraAround(const Vec2& center, float radius, float min
 void AetheriaWorld::placeSettlements(Rng& rng) {
     villages.clear();
     villagers.clear();
+    livestock.clear();
     villagerRig.build();
+    if (book) villagerRig.loadModels(*book, { "koenig", "baeuerin", "schmied", "magd", "haendler", "waldwaechterin", "sturmjarl", "ritter" });
 
     int wanted = 7;
     int nameCount = (int)(sizeof(kVillageNames) / sizeof(kVillageNames[0]));
@@ -515,7 +574,7 @@ void AetheriaWorld::placeSettlements(Rng& rng) {
             float a = baseAngle + rng.range(0.0f, TAU);
             float dist = rng.range(4.6f, 7.4f);
             Vec3 p = ground(s.center.x + std::cos(a) * dist, s.center.z + std::sin(a) * dist);
-            addBuilding(BUILD_STALL, p, facing(p) + PI, 1.0f, 1.0f);
+            addBuilding(BUILD_STALL, p, facing(p), 1.0f, 1.0f);
         }
 
         {
@@ -552,10 +611,11 @@ void AetheriaWorld::placeSettlements(Rng& rng) {
         }
 
         s.giverPos = ground(s.center.x + 2.4f, s.center.z + 2.4f);
-        s.giverYaw = facing(s.giverPos);
+        s.giverYaw = PI - facing(s.giverPos);
 
         HumanInstance giver;
         giver.configure(HUMAN_DOCTOR, hashCombine(worldSeed, (u64)(index * 104729 + 17)));
+        giver.setVariant(index % 3 == 0 ? 0 : (index % 3 == 1 ? 5 : 6));
         giver.position = s.giverPos;
         giver.yaw = s.giverYaw;
         giver.setPose(POSE_IDLE, 0.01f);
@@ -567,8 +627,13 @@ void AetheriaWorld::placeSettlements(Rng& rng) {
         for (int i = 0; i < count; i++) {
             HumanInstance h;
             h.configure(rng.rangeInt(0, HUMAN_TYPE_COUNT), hashCombine(worldSeed, (u64)(index * 7919 + i * 131)));
+            h.setVariant(i == 0 ? 7 : 1 + (i + index) % 4);
             Vec2 off = rng.unitDisk() * s.radius * 0.72f;
             Vec3 p = ground(s.center.x + off.x, s.center.z + off.y);
+            for (int attempt2 = 0; attempt2 < 12 && blocked(p, 0.5f); attempt2++) {
+                off = rng.unitDisk() * s.radius * 0.72f;
+                p = ground(s.center.x + off.x, s.center.z + off.y);
+            }
             h.position = p;
             h.yaw = rng.range(0.0f, TAU);
             h.setPose(rng.chance(0.45f) ? POSE_IDLE : POSE_STAND_STILL, 0.01f);
@@ -577,11 +642,34 @@ void AetheriaWorld::placeSettlements(Rng& rng) {
             villagers.push_back(h);
         }
 
+        placeLivestock(rng, s);
         villages.push_back(s);
     }
 
     LOG_INFO("Aetheria settlements: %d villages, %d inhabitants, %d structures",
              (int)villages.size(), (int)villagers.size(), (int)structures.size());
+}
+
+void AetheriaWorld::placeLivestock(Rng& rng, const Settlement& s) {
+    if (creatures[5].parts.empty()) return;
+    const int kinds[] = { 5, 5, 6, 6, 6, 7 + (int)(villages.size() % 3) };
+    for (int kind : kinds) {
+        WildlifeAgent a;
+        a.species = kind;
+        a.home = s.center;
+        a.homeRadius = kind == 5 ? s.radius + 3.0f : s.radius * 0.7f;
+        for (int t = 0; t < 20; t++) {
+            Vec2 off = rng.unitDisk() * a.homeRadius;
+            a.position = Vec3(s.center.x + off.x, 0, s.center.z + off.y);
+            if (!blocked(a.position, 0.6f)) break;
+        }
+        a.position.y = land.heightAt(a.position.x, a.position.z);
+        a.yaw = rng.range(0.0f, TAU);
+        a.phase = rng.range(0.0f, TAU);
+        a.timer = rng.range(0.0f, 6.0f);
+        a.scale = rng.range(0.92f, 1.08f);
+        livestock.push_back(a);
+    }
 }
 
 void AetheriaWorld::placeLandmarks(Rng& rng) {
@@ -700,7 +788,7 @@ void AetheriaWorld::generate(u64 seed) {
     land.generate(tc);
 
     buildFloraMeshes();
-    buildLib.build();
+    buildLib.build(book);
     structures.clear();
     boxes.clear();
     scatterFlora(rng);
@@ -738,7 +826,14 @@ void AetheriaWorld::generate(u64 seed) {
 }
 
 void AetheriaWorld::destroy() {
-    for (int i = 0; i < FLORA_COUNT; i++) flora[i].mesh.destroy();
+    for (int i = 0; i < FLORA_COUNT; i++) {
+        flora[i].mesh.destroy();
+        flora[i].close.clear();
+        flora[i].distant.clear();
+        flora[i].sizes.clear();
+    }
+    for (int i = 0; i < SPECIES_COUNT; i++) creatures[i].parts.clear();
+    livestock.clear();
     instances.clear();
     floraGrid.clear();
     wildlife.clear();
@@ -768,6 +863,19 @@ int AetheriaWorld::landmarkAt(const Vec3& p, float extra) const {
         if (distance(Vec2(m.position.x, m.position.z), Vec2(p.x, p.z)) < 14.0f + extra) return i;
     }
     return -1;
+}
+
+bool AetheriaWorld::stallNear(const Vec3& p, float radius) const {
+    for (const auto& b : structures) {
+        if (b.type == BUILD_STALL && distanceSq(Vec3(b.position.x, p.y, b.position.z), p) < radius * radius) return true;
+    }
+    return false;
+}
+
+int AetheriaWorld::stallCount() const {
+    int n = 0;
+    for (const auto& b : structures) if (b.type == BUILD_STALL) n++;
+    return n;
 }
 
 int AetheriaWorld::harvestableNear(const Vec3& p, float radius) const {
@@ -1026,17 +1134,23 @@ void AetheriaWorld::updateWildlife(float dt, float time, const Vec3& viewPos) {
 
         if (a.state != 0 && !(a.state == 3 && dist < 1.5f)) {
             float speed = (a.state == 2 ? 3.6f : (a.state == 3 ? 3.1f : 1.4f)) + a.species * 0.30f;
-            Vec3 dir(std::sin(a.yaw), 0, -std::cos(a.yaw));
-            Vec3 next = a.position + dir * speed * dt;
-            if (land.inBounds(next.x, next.z) && !land.underwater(next.x, next.z)) {
-                a.position.x = next.x;
-                a.position.z = next.z;
-            } else {
-                a.yaw += PI * 0.6f;
-            }
+            walkAgent(a, speed, dt);
         }
         a.position.y = land.heightAt(a.position.x, a.position.z);
         a.phase += dt * (2.0f + a.species * 0.4f) * (a.state >= 2 ? 2.1f : 1.0f);
+    }
+}
+
+void AetheriaWorld::walkAgent(WildlifeAgent& a, float speed, float dt) {
+    Vec3 dir(std::sin(a.yaw), 0, -std::cos(a.yaw));
+    Vec3 next = a.position + dir * speed * dt;
+    bool free = land.inBounds(next.x, next.z) && !land.underwater(next.x, next.z);
+    if (free && blocked(next, 0.35f) && !blocked(a.position, 0.35f)) free = false;
+    if (free) {
+        a.position.x = next.x;
+        a.position.z = next.z;
+    } else {
+        a.yaw += PI * 0.6f;
     }
 }
 
@@ -1045,8 +1159,30 @@ void AetheriaWorld::update(float dt, float time, const Vec3& viewPos) {
     windPhase += dt * 0.55f;
     updateWildlife(dt, time, viewPos);
 
+    for (auto& a : livestock) {
+        if (distanceSq(a.position, viewPos) > 110.0f * 110.0f) continue;
+        a.timer -= dt;
+        if (a.timer <= 0.0f) {
+            float r = hash11(a.phase + time * 0.1f);
+            a.timer = 2.0f + r * 6.0f;
+            a.state = a.state == 0 && r > 0.35f ? 1 : 0;
+            a.yaw += (hash11(a.phase * 3.1f + time) - 0.5f) * 2.0f;
+        }
+        Vec3 back = a.home - a.position;
+        back.y = 0.0f;
+        if (a.state != 0 && lengthSq(back) > a.homeRadius * a.homeRadius) a.yaw = std::atan2(back.x, -back.z);
+        if (a.state != 0) walkAgent(a, a.species == 6 ? 0.55f : (a.species == 5 ? 0.60f : 0.95f), dt);
+        a.position.y = land.heightAt(a.position.x, a.position.z);
+        a.phase += dt * (a.state != 0 ? (a.species == 5 ? 5.5f : 8.0f) : 1.0f);
+    }
+
     for (auto& h : villagers) {
         if (distanceSq(h.position, viewPos) > 120.0f * 120.0f) continue;
+        Vec3 to = viewPos - h.position;
+        to.y = 0.0f;
+        if (lengthSq(to) < 5.5f * 5.5f && lengthSq(to) > 0.04f) {
+            h.yaw = wrapAngle(h.yaw + wrapAngle(std::atan2(to.x, -to.z) - h.yaw) * (1.0f - std::exp(-2.6f * dt)));
+        }
         h.update(dt, time, viewPos, distanceSq(h.position, viewPos) < 20.0f * 20.0f);
     }
 }
@@ -1081,6 +1217,61 @@ void AetheriaWorld::applySky(Renderer& renderer) {
     atmos.dust = 0.0f;
     atmos.decay = 0.0f;
     atmos.globalWetness = 0.0f;
+}
+
+void AetheriaWorld::drawCreature(Renderer& renderer, const CameraData& cam, const WildlifeAgent& a) const {
+    float d2 = distanceSq(a.position, cam.position);
+    if (d2 > 80.0f * 80.0f) return;
+    const CreatureModel& model = creatures[a.species % SPECIES_COUNT];
+
+    bool moving = a.state != 0;
+    float beat = std::sin(a.phase);
+    float lift = 0.0f, tilt = 0.0f, swing = moving ? beat * 0.50f : 0.0f;
+    Vec3 stretch(1.0f, 1.0f, 1.0f);
+    if (a.species == 0 && moving) { lift = std::fabs(beat) * 0.26f; tilt = std::cos(a.phase) * (beat > 0 ? 0.22f : -0.22f); }
+    else if (a.species == 1) {
+        float q = moving ? std::fabs(beat) : 0.5f + 0.5f * std::sin(a.phase * 0.8f) * 0.3f;
+        stretch = Vec3(1.10f - q * 0.18f, 0.84f + q * 0.28f, 1.10f - q * 0.18f);
+        lift = moving ? std::max(0.0f, beat) * 0.12f : 0.0f;
+    } else if (a.species == 4) { lift = 0.22f + std::sin(a.phase * 0.7f) * 0.09f; tilt = moving ? 0.16f : 0.0f; }
+    else if (moving) lift = std::fabs(beat) * 0.025f;
+
+    float s = a.scale * model.scale;
+    Mat4 root = Mat4::translate(a.position + Vec3(0, lift * s, 0)) * Mat4::rotateY(PI - a.yaw) *
+                Mat4::rotateX(tilt) * Mat4::scale(stretch * s);
+
+    AABB box;
+    box.expand(a.position + Vec3(-1.2f, -0.3f, -1.2f));
+    box.expand(a.position + Vec3(1.2f, 2.2f, 1.2f));
+    if (!cam.frustum.testAABB(box)) return;
+
+    float flash = clampf(a.hitFlash * 2.6f, 0.0f, 1.0f);
+    for (const CreaturePart& part : model.parts) {
+        Mat4 local;
+        switch (part.role) {
+        case 1: local = Mat4::rotateX((moving ? 0.05f : 0.10f) * std::sin(a.phase * (moving ? 2.0f : 0.9f)) + (a.species == 6 && !moving ? 0.5f * std::max(0.0f, std::sin(a.phase * 1.7f)) : 0.0f)); break;
+        case 2: local = Mat4::rotateX(swing); break;
+        case 3: local = Mat4::rotateX(-swing); break;
+        case 4: local = Mat4::rotateX(-swing * 0.8f); break;
+        case 5: local = Mat4::rotateX(a.state == 3 ? -1.1f - 0.8f * std::sin(a.phase * 1.6f) : swing * 0.8f); break;
+        case 6: local = Mat4::rotateZ(std::sin(a.phase * 0.6f) * 0.22f); break;
+        default: break;
+        }
+        Mat4 xf = root * Mat4::translate(part.pivot) * local;
+
+        DrawCall dc;
+        dc.mesh = part.mesh.get();
+        dc.transform = xf;
+        dc.castShadow = d2 < 30.0f * 30.0f;
+        dc.tint = Vec4(1.0f + flash * 1.4f, 1.0f - flash * 0.4f, 1.0f - flash * 0.5f, 1.0f);
+        for (int sub = 0; sub < (int)part.mesh->subMeshes().size(); sub++) {
+            const SubMesh& sm = part.mesh->subMeshes()[(size_t)sub];
+            dc.subIndex = sub;
+            dc.material = sm.material;
+            dc.bounds = sm.bounds.transformed(xf);
+            renderer.submit(dc);
+        }
+    }
 }
 
 void AetheriaWorld::collectRender(Renderer& renderer, const CameraData& cam, float viewDistance) {
@@ -1120,6 +1311,13 @@ void AetheriaWorld::collectRender(Renderer& renderer, const CameraData& cam, flo
                     if (d2 > budget * budget) continue;
 
                     const FloraMesh& fm = flora[f.type];
+                    const Mesh* shape = &fm.mesh;
+                    float size = f.scale;
+                    if (!fm.close.empty()) {
+                        size_t kind = (size_t)idx % fm.close.size();
+                        shape = d2 < fm.closeRange * fm.closeRange ? fm.close[kind].get() : fm.distant[kind].get();
+                        size *= fm.sizes[kind];
+                    }
                     float sway = 0.0f;
                     if (f.type == FLORA_GRASS || f.type == FLORA_FLOWER || f.type == FLORA_FERN) {
                         sway = std::sin(windPhase * 2.1f + f.x * 0.35f + f.z * 0.21f) * 0.10f;
@@ -1128,18 +1326,18 @@ void AetheriaWorld::collectRender(Renderer& renderer, const CameraData& cam, flo
                     }
 
                     Mat4 xf = Mat4::translate(pos) * Mat4::rotateY(f.yaw) * Mat4::rotateZ(sway) *
-                              Mat4::scale(Vec3(f.scale));
-                    AABB wb = fm.bounds.transformed(xf);
+                              Mat4::scale(Vec3(size));
+                    AABB wb = shape->bounds().transformed(xf);
                     if (!cam.frustum.testAABB(wb)) continue;
 
                     DrawCall dc;
-                    dc.mesh = &fm.mesh;
+                    dc.mesh = shape;
                     dc.transform = xf;
                     dc.castShadow = fm.castShadow && d2 < 45.0f * 45.0f;
                     dc.tint = Vec4(f.tint, f.tint, f.tint, 1.0f);
 
-                    for (int sub = 0; sub < (int)fm.mesh.subMeshes().size(); sub++) {
-                        const SubMesh& sm = fm.mesh.subMeshes()[(size_t)sub];
+                    for (int sub = 0; sub < (int)shape->subMeshes().size(); sub++) {
+                        const SubMesh& sm = shape->subMeshes()[(size_t)sub];
                         dc.subIndex = sub;
                         dc.material = sm.material;
                         dc.bounds = sm.bounds.transformed(xf);
@@ -1163,12 +1361,13 @@ void AetheriaWorld::collectRender(Renderer& renderer, const CameraData& cam, flo
         if (!cam.frustum.testAABB(wb)) continue;
 
         DrawCall dc;
-        dc.mesh = &bm.mesh;
+        const Mesh& shape = bm.distant.valid() && d2 > 32.0f * 32.0f ? bm.distant : bm.mesh;
+        dc.mesh = &shape;
         dc.transform = xf;
         dc.castShadow = d2 < 70.0f * 70.0f;
         dc.tint = Vec4(b.tint, b.tint, b.tint, 1.0f);
-        for (int sub = 0; sub < (int)bm.mesh.subMeshes().size(); sub++) {
-            const SubMesh& sm = bm.mesh.subMeshes()[(size_t)sub];
+        for (int sub = 0; sub < (int)shape.subMeshes().size(); sub++) {
+            const SubMesh& sm = shape.subMeshes()[(size_t)sub];
             dc.subIndex = sub;
             dc.material = sm.material;
             dc.bounds = sm.bounds.transformed(xf);
@@ -1191,9 +1390,15 @@ void AetheriaWorld::collectRender(Renderer& renderer, const CameraData& cam, flo
         }
     }
 
+    for (const auto& a : livestock) drawCreature(renderer, cam, a);
+
     if (creatureMesh && creatureMesh->valid()) {
         for (const auto& a : wildlife) {
             if (!a.alive) continue;
+            if (!creatures[a.species % 5].parts.empty()) {
+                drawCreature(renderer, cam, a);
+                continue;
+            }
             float d2 = distanceSq(a.position, cam.position);
             if (d2 > 90.0f * 90.0f) continue;
             float hop = a.state != 0 ? std::fabs(std::sin(a.phase)) * 0.16f : 0.0f;

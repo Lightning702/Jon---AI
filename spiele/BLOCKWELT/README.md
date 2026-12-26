@@ -1,4 +1,4 @@
-# Blockwelt — endlose Welt, bauen mit Mini Jon
+# Blockwelt — fünf Kristalle in einer endlosen Welt
 
 Die Voxel-Sandbox aus Jon, als eigenes Programm statt als Browserseite. Sie startet aus Jons
 Spiele-Tab wie ECHO, AETHERIA, STARFALL und die Harmonischen Inseln.
@@ -20,7 +20,7 @@ Braucht die Visual Studio Build Tools mit C++-Workload. Ergebnis: `bin\BLOCKWELT
 | --- | --- |
 | Maus | Umsehen, Linksklick abbauen, Rechtsklick setzen |
 | WASD | Laufen, Shift rennt |
-| Leertaste | Springen, im Flugmodus steigen |
+| Leertaste | Springen, gehalten springt weiter, im Flugmodus steigen |
 | Strg | Im Flugmodus sinken |
 | 1 – 9, Mausrad | Block in der Hand (16 Sorten) |
 | Linksklick auf TNT | Zündet die Lunte |
@@ -30,9 +30,17 @@ Braucht die Visual Studio Build Tools mit C++-Workload. Ergebnis: `bin\BLOCKWELT
 | F | Flugmodus |
 | F5 / F6 | Sichtweite in Feldern |
 | H | Anzeige ein und aus |
+| + und - | Mausempfindlichkeit |
 | F11 | Vollbild |
 | P | Bild nach `blockwelt-bild.bmp` |
-| Esc | Maus freigeben, nochmal beendet |
+| Esc | Pause mit Reglern für Maus und Sicht |
+
+## Die Reise
+
+Der Stern über dem Leuchtfeuer ist in fünf Kristalle zersprungen. Farbige Strahlen zeigen die
+Schreine der Wiese, der Höhe, der Tiefe, des Lichts und der Wolken. Jeder stellt eine eigene
+Aufgabe, jeder Kristall schenkt dir etwas. Bring alle fünf zum Leuchtfeuer zurück. Der Kompass
+oben zeigt den Weg, danach baust du einfach weiter.
 
 ## Die endlose Welt
 
@@ -48,11 +56,11 @@ an der Saat und der Position, deshalb sieht dieselbe Stelle nach dem Neuladen wi
 Gespeichert wird in `saves/blockwelt.txt` nur, was du geändert hast — die Datei bleibt klein,
 auch wenn du weit gelaufen bist.
 
-## Texturen
+## Aussehen
 
-Die 20 Kacheln des Atlas werden beim Start Bildpunkt für Bildpunkt gemalt: Grasnarbe über Erde,
-Jahresringe im Stamm, Fugen im Ziegel, Rillen im Sandstein, die weiße Binde am TNT. Nichts davon
-liegt als Bilddatei bei.
+Sonnenlicht mit Schatten, Himmel mit Wolken und Sternen, spiegelndes Wasser und Lampenlicht in der
+Nacht. Die Oberflächen der Blöcke malt das Spiel beim Start selbst. Gras, Blumen, Blätter, Tiere,
+Mini Jon und die Spitzhacke sind echte Modelle aus Blender in `modelle/blockwelt.fwm`.
 
 ## Zu zweit
 
@@ -86,7 +94,9 @@ bin\BLOCKWELT.exe -zeit 0.75 -baue 1 -blick 0.6 -0.1 -grafik 2
 | `src/spiel/Atlas.*` | Der zur Laufzeit gemalte Texturatlas |
 | `src/spiel/Welt.*` | Felder, Landschaft, Nachladen, Netzbau, Strahl, Speichern |
 | `src/spiel/Figuren.*` | Spielerbewegung und Mini Jon mit seinen Bauplänen |
-| `src/spiel/Himmel.*` | Himmel, Sonne, Sterne, Wolken |
+| `src/spiel/Himmel.*`, `Lichtmaler.*`, `Lichtquellen.*` | Himmel, Sonne, Schatten, Lampen |
+| `src/spiel/Reise.*` | Schreine, Kristalle, Leuchtfeuer |
+| `src/spiel/Modelle.*`, `Tiere.*` | 3D-Modelle und Tiere |
 | `src/spiel/Spiel.*` | Schleife, Anzeige, Steuerung, TNT und Enderperle |
 | `tests/` | Prüfungen für `-tests` |
 

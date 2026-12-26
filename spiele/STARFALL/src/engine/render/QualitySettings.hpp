@@ -25,6 +25,7 @@ struct QualitySettings {
     i32 skyDetail = 2;
     bool bloomEnabled = true;
     u32 bloomLevels = 5;
+    i32 gasSamples = 2;
     f32 filmGrain = 0.016f;
     f32 chromaticAberration = 0.0014f;
 

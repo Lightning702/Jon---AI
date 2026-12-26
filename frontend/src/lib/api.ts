@@ -722,8 +722,9 @@ export interface Spiel {
   version: string;
   herausgeber: string;
   sammlung: string;
-  typ: "nativ" | "web";
+  typ: "nativ" | "web" | "link" | "dienst";
   pfad: string;
+  url: string;
   status: SpielStatus;
   hinweis: string;
   vorschau: boolean;
@@ -733,9 +734,10 @@ export interface Spiel {
 
 export interface SpielAktion {
   id: string;
-  typ: "nativ" | "web";
+  typ: "nativ" | "web" | "link" | "dienst";
   status: SpielStatus;
   pfad?: string;
+  url?: string;
   pid?: number;
   hinweis?: string;
 }

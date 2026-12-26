@@ -164,7 +164,7 @@ const std::vector<BlackHoleParameters>& BlackHoleModel::presets() {
         sagittarius.diskOuterRadii = 22.0;
         sagittarius.diskInnerTemperatureKelvin = 9400.0;
         sagittarius.jetStrength = 0.25;
-        sagittarius.observerRadii = 40.0;
+        sagittarius.observerRadii = 31.0;
         sagittarius.inclinationDegrees = 84.0;
         entries.push_back(sagittarius);
 
@@ -177,7 +177,7 @@ const std::vector<BlackHoleParameters>& BlackHoleModel::presets() {
         messier.diskOuterRadii = 30.0;
         messier.diskInnerTemperatureKelvin = 8200.0;
         messier.jetStrength = 2.4;
-        messier.observerRadii = 46.0;
+        messier.observerRadii = 40.0;
         messier.inclinationDegrees = 73.0;
         entries.push_back(messier);
 
@@ -190,7 +190,7 @@ const std::vector<BlackHoleParameters>& BlackHoleModel::presets() {
         cygnus.diskOuterRadii = 34.0;
         cygnus.diskInnerTemperatureKelvin = 12500.0;
         cygnus.jetStrength = 1.2;
-        cygnus.observerRadii = 38.0;
+        cygnus.observerRadii = 36.0;
         cygnus.inclinationDegrees = 68.0;
         entries.push_back(cygnus);
 
@@ -203,7 +203,7 @@ const std::vector<BlackHoleParameters>& BlackHoleModel::presets() {
         schwarzschild.diskOuterRadii = 28.0;
         schwarzschild.diskInnerTemperatureKelvin = 9800.0;
         schwarzschild.jetStrength = 0.0;
-        schwarzschild.observerRadii = 44.0;
+        schwarzschild.observerRadii = 38.0;
         schwarzschild.inclinationDegrees = 80.0;
         entries.push_back(schwarzschild);
 
@@ -229,7 +229,7 @@ const std::vector<BlackHoleParameters>& BlackHoleModel::presets() {
         voidHeart.diskOuterRadii = 26.0;
         voidHeart.diskInnerTemperatureKelvin = 9800.0;
         voidHeart.jetStrength = 1.0;
-        voidHeart.observerRadii = 42.0;
+        voidHeart.observerRadii = 34.0;
         voidHeart.inclinationDegrees = 84.0;
         entries.push_back(voidHeart);
 

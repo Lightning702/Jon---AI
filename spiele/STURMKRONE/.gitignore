@@ -1,0 +1,5 @@
+node_modules/
+daten/
+*.log
+modelle/roh
+tests/bau

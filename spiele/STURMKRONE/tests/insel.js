@@ -1,0 +1,33 @@
+import * as THREE from 'three';
+import { Buehne } from '../client/buehne.js';
+import { modelleLaden } from '../client/szene/modelle.js';
+import { Himmel } from '../client/szene/himmel.js';
+import { Insel } from '../client/szene/insel.js';
+import { stoffWerte } from '../client/szene/stoffe.js';
+import { stufeWaehlen, einstellungen, senkrecht } from '../client/einstellungen.js';
+import { weltBauen } from '../gemeinsam/welt.js';
+const q = new URLSearchParams(location.search), uhr = (n, f) => { const t = performance.now(), e = f(); console.log(n, Math.round(performance.now() - t), 'ms'); return e; };
+stufeWaehlen(q.get('stufe') || 'maximal');
+const lw = document.createElement('canvas');
+document.body.append(lw);
+const b = uhr('Buehne', () => new Buehne(lw)), r = b.r;
+await modelleLaden();
+const s = new THREE.Scene(), h = new Himmel(s, r);
+uhr('Himmel', () => h.setze(q.get('w') || 'klar'));
+h.schatten(einstellungen().schatten);
+const w = uhr('Welt', () => weltBauen(+(q.get('saat') || 7), q.get('art') || 'insel'));
+w.teile.forEach((t, i) => { t.id = i + 1; });
+const i = uhr('Insel', () => new Insel(s, w, h));
+i.gras(einstellungen().gras); i.sicht = einstellungen().sicht; i.nah = einstellungen().detail;
+s.fog.density = Math.max(h.w.nebel, 0.55 / i.sicht);
+if (q.get('st')) { const [x, z, rr] = q.get('st').split(',').map(Number); i.sturm(x, z, rr); }
+const a = q.get('k').split(',').map(Number), c = q.get('z').split(',').map(Number);
+const k = new THREE.PerspectiveCamera(+(q.get('fov') || senkrecht(80)), innerWidth / innerHeight, 0.1, 1600);
+const hh = (x, z) => Math.max(0, w.g.roh(x, z));
+k.position.set(a[0], a[1] + (q.get('abs') ? 0 : hh(a[0], a[2])), a[2]); k.lookAt(c[0], c[1] + (q.get('abs') ? 0 : hh(c[0], c[2])), c[2]); k.updateMatrixWorld();
+stoffWerte.uZeit.value = 3;
+for (let n = 0; n < 2; n++) { h.folgen(k, k.position, 0.1); i.uhr = 0; i.bild(k, k.position, 0.1); b.zeichnen(s, k, 0.05); }
+console.log('Dreiecke', r.info.render.triangles, 'Aufrufe', r.info.render.calls);
+const url = lw.toDataURL('image/jpeg', 0.94), im = new Image();
+im.src = url; await im.decode(); im.style.cssText = 'position:fixed;inset:0;width:100%'; document.body.append(im);
+document.title = 'fertig';

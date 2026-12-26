@@ -15,9 +15,24 @@ Doppler-Beaming und Gravitationsrotverschiebung stecken in einem einzigen Faktor
 `g = 1/(E u^t − L u^φ)` — dass die zulaufende Seite heller und blauer erscheint, folgt
 daraus, es ist nicht hineingemalt.
 
-**Nachschärfen:** Beim Bewegen läuft der Raymarch in reduzierter Auflösung. Steht die
-Kamera still, friert die Zeit ein und das Bild wird über bis zu 192 versetzte Abtastungen
-in voller Auflösung aufgebaut. Der Photonenring wird dabei von weich zu gestochen scharf.
+Die Scheibe ist ein echtes Gasvolumen: Jeder Lichtstrahl sammelt auf seinem gekrümmten Weg
+Licht ein und wird unterwegs vom Gas abgeschwächt. Die Wirbel laufen innen schneller als
+außen. Der Schatten in der Mitte ist wirklich schwarz.
+
+**Sternensturz (T):** Ein Stern fällt hinein, wird von den Gezeiten zu einem Strom gezogen und
+verschluckt; die Scheibe leuchtet dabei auf. Bahn und Zerreißen sind vereinfacht gerechnet
+(Paczyński-Wiita-Potential mit 18 Teilstücken), die Lichtkrümmung am Bild ist echt.
+
+**Forschung:** Zwölf Ziele geben der Simulation eine Aufgabe, von der ersten Annäherung bis zum
+Ort, an dem die Uhr nur halb so schnell läuft. Zu jedem gelösten Ziel gibt es die Erklärung
+dahinter und am Ende den Rang „Herr der Gravitation“. Der Stand liegt unter
+`%LOCALAPPDATA%\FelWorks\STARFALL\forschung.txt`.
+
+**Zeit anhalten (Leertaste):** Das Bild wird dann über bis zu 192 versetzte Abtastungen in
+voller Auflösung aufgebaut, für gestochen scharfe Fotos.
+
+**Farben (G):** Standard sind Filmfarben, bei denen das Doppler-Beaming für das Auge gemildert
+ist. „Strenge Physik“ zeigt die volle Wirkung ohne Anpassung.
 
 By FelWorks.
 
@@ -41,9 +56,13 @@ In Jon erscheint die Simulation unter *Werkzeuge → Spiele*, sobald die Exe exi
 | Pfeile ↑ ↓ | Regler wählen |
 | Pfeile ← → | Wert ändern, mit Shift schneller |
 | `,` `.` | Bildwinkel |
-| C | Reglerfeld ein/aus |
+| T | Stern hineinwerfen |
+| Leertaste | Zeit anhalten und Bild schärfen |
+| G | Filmfarben / strenge Physik |
+| H | Forschung ein/aus |
+| C | Kennzahlen und Regler ein/aus |
 | Tab | Gesamte Anzeige ein/aus |
-| P | Bild als PPM speichern |
+| P | Bild unter Bilder/STARFALL speichern |
 | R | Objekt zurücksetzen |
 | F5 / F6 | Grafikstufe |
 | F7 | Automatik ein/aus |

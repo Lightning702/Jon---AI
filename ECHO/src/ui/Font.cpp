@@ -1,6 +1,6 @@
 #include "Font.h"
 #include "../core/Log.h"
-#include "../core/Parallel.h"
+#include <windows.h>
 
 using namespace em;
 
@@ -8,209 +8,185 @@ namespace echo {
 
 namespace {
 
-struct GlyphDef {
-    char c;
-    const char* strokes;
-    float advance;
-};
+const int ERSTES = 32;
+const int SPALTEN = 16;
+const int ZEILEN = 14;
+const int FAKTOR = 3;
+const float STREUUNG = 5.0f;
 
-const GlyphDef kGlyphs[] = {
-    { 'A', "0004264440|0242", 5.0f },
-    { 'B', "00063645443303|3342413000", 5.0f },
-    { 'C', "4536160501103041", 5.0f },
-    { 'D', "00063645413000", 5.0f },
-    { 'E', "46060040|0333", 5.0f },
-    { 'F', "460600|0333", 5.0f },
-    { 'G', "45361605011030414323", 5.0f },
-    { 'H', "0006|4046|0343", 5.0f },
-    { 'I', "1636|2620|1030", 4.0f },
-    { 'J', "4641301001", 5.0f },
-    { 'K', "0006|460340", 5.0f },
-    { 'L', "060040", 5.0f },
-    { 'M', "0006234640", 5.0f },
-    { 'N', "00064046", 5.0f },
-    { 'O', "100105163645413010", 5.0f },
-    { 'P', "00063645443303", 5.0f },
-    { 'Q', "100105163645413010|2240", 5.0f },
-    { 'R', "00063645443303|2340", 5.0f },
-    { 'S', "011030414233130405163645", 5.0f },
-    { 'T', "0646|2620", 5.0f },
-    { 'U', "060110304146", 5.0f },
-    { 'V', "062046", 5.0f },
-    { 'W', "0610233046", 5.0f },
-    { 'X', "0046|0640", 5.0f },
-    { 'Y', "062346|2320", 5.0f },
-    { 'Z', "06460040", 5.0f },
-    { '0', "100105163645413010|0145", 5.0f },
-    { '1', "152620|1030", 4.0f },
-    { '2', "05163645440040", 5.0f },
-    { '3', "0646234241301001", 5.0f },
-    { '4', "30360242", 5.0f },
-    { '5', "460604344341301001", 5.0f },
-    { '6', "4536160501103041423303", 5.0f },
-    { '7', "064610", 5.0f },
-    { '8', "13040516364544331302011030414233", 5.0f },
-    { '9', "0110304145361605041343", 5.0f },
-    { '.', "2020", 2.0f },
-    { ',', "2110", 2.0f },
-    { ':', "2121|2424", 2.0f },
-    { ';', "2424|2110", 2.0f },
-    { '-', "1333", 4.0f },
-    { '_', "0040", 5.0f },
-    { '!', "2622|2020", 2.0f },
-    { '?', "05163645442322|2020", 5.0f },
-    { '\'', "2625", 2.0f },
-    { '"', "1615|3635", 4.0f },
-    { '(', "36141230", 3.0f },
-    { ')', "16343210", 3.0f },
-    { '/', "0046", 5.0f },
-    { '\\', "0640", 5.0f },
-    { '+', "2125|0343", 5.0f },
-    { '=', "0242|0444", 5.0f },
-    { '*', "2226|0345|0543", 5.0f },
-    { '<', "360330", 4.0f },
-    { '>', "163410", 4.0f },
-    { '[', "36161030", 3.0f },
-    { ']', "16363010", 3.0f },
-    { '%', "0046|0516|3041", 5.0f },
-    { '#', "1610|3630|0444|0242", 5.0f },
-    { '&', "4005163634231041", 5.0f },
-    { '|', "2620", 2.0f },
-};
-
-struct Seg {
-    Vec2 a, b;
-};
-
-float distToSegment(const Vec2& p, const Vec2& a, const Vec2& b) {
-    Vec2 ab = b - a;
-    float len2 = lengthSq(ab);
-    if (len2 < 1e-8f) return length(p - a);
-    float t = clampf(dot(p - a, ab) / len2, 0.0f, 1.0f);
-    return length(p - (a + ab * t));
-}
-
-void parseStrokes(const char* s, std::vector<Seg>& out) {
-    out.clear();
-    std::vector<Vec2> poly;
-    for (const char* p = s; *p; ) {
-        if (*p == '|') {
-            for (size_t i = 0; i + 1 < poly.size(); i++) out.push_back({ poly[i], poly[i + 1] });
-            if (poly.size() == 1) out.push_back({ poly[0], poly[0] });
-            poly.clear();
-            p++;
-            continue;
+void abstand(std::vector<float>& f, int n) {
+    std::vector<float> z((size_t)n + 1), d((size_t)n);
+    std::vector<int> v((size_t)n);
+    auto reihe = [&](int start, int schritt) {
+        int k = 0;
+        v[0] = 0;
+        z[0] = -1e20f;
+        z[1] = 1e20f;
+        for (int q = 1; q < n; q++) {
+            float s;
+            while (true) {
+                int p = v[(size_t)k];
+                s = ((f[(size_t)(start + q * schritt)] + (float)(q * q)) - (f[(size_t)(start + p * schritt)] + (float)(p * p))) / (float)(2 * q - 2 * p);
+                if (s > z[(size_t)k] || k == 0) break;
+                k--;
+            }
+            if (s <= z[(size_t)k]) s = z[(size_t)k];
+            k++;
+            v[(size_t)k] = q;
+            z[(size_t)k] = s;
+            z[(size_t)k + 1] = 1e20f;
         }
-        if (*p == ' ') { p++; continue; }
-        if (!p[1]) break;
-        float x = (float)(p[0] - '0');
-        float y = (float)(p[1] - '0');
-        poly.push_back(Vec2(x, y));
-        p += 2;
+        k = 0;
+        for (int q = 0; q < n; q++) {
+            while (z[(size_t)k + 1] < (float)q) k++;
+            float e = (float)(q - v[(size_t)k]);
+            d[(size_t)q] = e * e + f[(size_t)(start + v[(size_t)k] * schritt)];
+        }
+        for (int q = 0; q < n; q++) f[(size_t)(start + q * schritt)] = d[(size_t)q];
+    };
+    for (int x = 0; x < n; x++) reihe(x, n);
+    for (int y = 0; y < n; y++) reihe(y * n, 1);
+}
+
+std::string latein(const std::string& s) {
+    std::string aus;
+    aus.reserve(s.size());
+    for (size_t i = 0; i < s.size(); i++) {
+        unsigned char c = (unsigned char)s[i];
+        unsigned char d = i + 1 < s.size() ? (unsigned char)s[i + 1] : 0;
+        if ((c == 0xC2 || c == 0xC3) && d >= 0x80 && d < 0xC0) {
+            aus.push_back((char)(c == 0xC2 ? d : d + 0x40));
+            i++;
+        } else if (c == 0xE2 && d == 0x80 && i + 2 < s.size()) {
+            unsigned char e = (unsigned char)s[i + 2];
+            char z = '-';
+            if (e == 0x93) z = (char)0x96;
+            else if (e == 0x94) z = (char)0x97;
+            else if (e == 0x9E) z = (char)0x84;
+            else if (e == 0x9C) z = (char)0x93;
+            else if (e == 0x9D) z = (char)0x94;
+            else if (e == 0xA6) z = (char)0x85;
+            else if (e == 0x99) z = (char)0x92;
+            else if (e == 0xBA) z = (char)0x9B;
+            else if (e == 0xB9) z = (char)0x8B;
+            aus.push_back(z);
+            i += 2;
+        } else {
+            aus.push_back((char)c);
+        }
     }
-    for (size_t i = 0; i + 1 < poly.size(); i++) out.push_back({ poly[i], poly[i + 1] });
-    if (poly.size() == 1) out.push_back({ poly[0], poly[0] });
+    return aus;
 }
 
 }
+
+std::string Font::decode(const std::string& s) { return latein(s); }
 
 void Font::build(int cellSize) {
-    cell = std::max(cellSize, 16);
-    const int cols = 16, rows = 8;
-    const int texW = cols * cell, texH = rows * cell;
+    cell = std::max(cellSize, 112);
+    const int n = cell * FAKTOR;
+    const int texW = SPALTEN * cell, texH = ZEILEN * cell;
 
     Image img;
     img.allocate(texW, texH, 1);
     std::fill(img.data.begin(), img.data.end(), (u8)0);
 
-    for (int i = 0; i < 128; i++) {
-        glyphs[i] = Glyph();
-        glyphs[i].empty = true;
-        glyphs[i].advance = 0.34f;
-        glyphs[i].width = 0.0f;
-    }
+    HDC dc = CreateCompatibleDC(nullptr);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = n;
+    bi.bmiHeader.biHeight = -n;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* roh = nullptr;
+    HBITMAP bild = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &roh, nullptr, 0);
+    HGDIOBJ altBild = SelectObject(dc, bild);
+    const float em = (float)n * 0.62f;
+    HFONT schrift = CreateFontW(-(int)em, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                                CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    HGDIOBJ altSchrift = SelectObject(dc, schrift);
+    SetTextColor(dc, RGB(255, 255, 255));
+    SetBkMode(dc, TRANSPARENT);
+    SetTextAlign(dc, TA_BASELINE | TA_LEFT);
 
-    const float gridW = 4.0f, gridH = 6.0f;
-    const float pad = 0.22f;
-    const float thickness = 0.62f;
+    const float grundlinie = (float)n * 0.70f;
+    const float rand = (float)n * 0.12f;
+    const float mass = 1.02f / em;
+    const float versal = 0.70f * em;
+    const float oben = grundlinie - versal;
 
-    int count = (int)(sizeof(kGlyphs) / sizeof(kGlyphs[0]));
-    for (int gi = 0; gi < count; gi++) {
-        const GlyphDef& def = kGlyphs[gi];
-        int code = (unsigned char)def.c;
-        if (code >= 128) continue;
-
-        int cx = (code - 32) % cols;
-        int cy = (code - 32) / cols;
-        if (cy >= rows) continue;
-
-        std::vector<Seg> segs;
-        parseStrokes(def.strokes, segs);
-        if (segs.empty()) continue;
-
-        float aspect = def.advance / (gridH + pad * 2.0f);
-
-        for (int y = 0; y < cell; y++) {
-            for (int x = 0; x < cell; x++) {
-                float fx = ((float)x + 0.5f) / cell;
-                float fy = ((float)y + 0.5f) / cell;
-                float gx = fx * (gridW + pad * 2.0f) - pad;
-                float gy = (1.0f - fy) * (gridH + pad * 2.0f) - pad;
-                Vec2 p(gx, gy);
-
-                float d = 1e9f;
-                for (const Seg& s : segs) d = std::min(d, distToSegment(p, s.a, s.b));
-
-                float sd = (thickness * 0.5f - d) / (thickness * 0.9f);
-                float value = clampf(sd + 0.5f, 0.0f, 1.0f);
-                img.data[(size_t)((cy * cell + y) * texW + (cx * cell + x))] = (u8)(value * 255.0f);
-            }
-        }
-
+    int zahl = 0;
+    std::vector<float> innen((size_t)(n * n)), aussen((size_t)(n * n));
+    for (int code = ERSTES; code < 256; code++) {
         Glyph& g = glyphs[code];
-        g.u0 = (float)(cx * cell) / texW;
-        g.v0 = (float)(cy * cell) / texH;
-        g.u1 = (float)((cx + 1) * cell) / texW;
-        g.v1 = (float)((cy + 1) * cell) / texH;
-        g.advance = (def.advance + 1.35f) / (gridH + pad * 2.0f);
-        g.width = (gridW + pad * 2.0f) / (gridH + pad * 2.0f);
+        g = Glyph();
+        char c = (char)code;
+        wchar_t w = 0;
+        if (MultiByteToWideChar(1252, 0, &c, 1, &w, 1) != 1) continue;
+        SIZE gr = {};
+        GetTextExtentPoint32W(dc, &w, 1, &gr);
+        g.advance = (float)gr.cx * mass;
+        if (code == 32 || code == 160 || w < 32) { g.empty = true; continue; }
+
+        std::memset(roh, 0, (size_t)n * n * 4);
+        TextOutW(dc, (int)rand, (int)grundlinie, &w, 1);
+        GdiFlush();
+        const u8* px = (const u8*)roh;
+        for (int i = 0; i < n * n; i++) {
+            bool an = px[i * 4 + 1] > 127;
+            innen[(size_t)i] = an ? 1e12f : 0.0f;
+            aussen[(size_t)i] = an ? 0.0f : 1e12f;
+        }
+        abstand(innen, n);
+        abstand(aussen, n);
+
+        int cx = (code - ERSTES) % SPALTEN, cy = (code - ERSTES) / SPALTEN;
+        for (int y = 0; y < cell; y++)
+            for (int x = 0; x < cell; x++) {
+                size_t i = (size_t)((y * FAKTOR + FAKTOR / 2) * n + x * FAKTOR + FAKTOR / 2);
+                float d = (std::sqrt(innen[i]) - std::sqrt(aussen[i])) / FAKTOR;
+                float v = clampf(0.5f + d / (2.0f * STREUUNG), 0.0f, 1.0f);
+                img.data[(size_t)((cy * cell + y) * texW + cx * cell + x)] = (u8)(v * 255.0f);
+            }
+        g.u0 = (cx * cell + 0.5f) / texW;
+        g.v0 = (cy * cell + 0.5f) / texH;
+        g.u1 = ((cx + 1) * cell - 0.5f) / texW;
+        g.v1 = ((cy + 1) * cell - 0.5f) / texH;
+        g.width = (float)n * mass;
+        g.height = (float)n * mass;
+        g.xOffset = -rand * mass;
+        g.yOffset = 0.13f - oben * mass;
         g.empty = false;
+        zahl++;
     }
 
-    for (int c = 'a'; c <= 'z'; c++) glyphs[c] = glyphs[c - 32];
-    glyphs[' '].empty = true;
-    glyphs[' '].advance = 0.40f;
+    SelectObject(dc, altSchrift);
+    DeleteObject(schrift);
+    SelectObject(dc, altBild);
+    DeleteObject(bild);
+    DeleteDC(dc);
 
     atlas = makeTexture2D(img, false, false, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, atlas->id());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glBindTexture(GL_TEXTURE_2D, 0);
-
-    LOG_INFO("Font atlas built %dx%d (%d glyphs)", texW, texH, count);
+    LOG_INFO("Schrift gebaut %dx%d (%d Zeichen)", texW, texH, zahl);
 }
 
-void Font::destroy() {
-    atlas.reset();
-}
+void Font::destroy() { atlas.reset(); }
 
-const Glyph& Font::glyph(char c) const {
-    unsigned char code = (unsigned char)c;
-    if (code >= 128) code = '?';
-    return glyphs[code];
-}
+const Glyph& Font::glyph(char c) const { return glyphs[(unsigned char)c]; }
 
-float Font::measure(const std::string& text, float size, float tracking) const {
+float Font::measure(const std::string& roh, float size, float tracking) const {
     float w = 0.0f;
-    for (char c : text) w += glyph(c).advance * size + tracking;
+    for (char c : latein(roh)) w += glyph(c).advance * size + tracking;
     return w;
 }
 
-std::vector<std::string> Font::wrap(const std::string& text, float size, float maxWidth, float tracking) const {
+std::vector<std::string> Font::wrap(const std::string& roh, float size, float maxWidth, float tracking) const {
     std::vector<std::string> lines;
-    std::string current;
-    std::string word;
-
+    std::string current, word;
     auto flushWord = [&]() {
         if (word.empty()) return;
         std::string test = current.empty() ? word : current + " " + word;
@@ -222,8 +198,7 @@ std::vector<std::string> Font::wrap(const std::string& text, float size, float m
         }
         word.clear();
     };
-
-    for (char c : text) {
+    for (char c : latein(roh)) {
         if (c == '\n') {
             flushWord();
             lines.push_back(current);

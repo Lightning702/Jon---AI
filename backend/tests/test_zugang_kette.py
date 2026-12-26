@@ -72,8 +72,20 @@ def test_hauptprozess_beantwortet_die_nachfrage():
 def test_jedes_fenster_bekommt_den_schluessel():
     quelle = lies(ELECTRON / "main.cjs")
     assert quelle.count("additionalArguments: tokenArgs()") == quelle.count(
-        "contextIsolation: true"
+        "preload: path.join"
     )
+
+
+def test_spielfenster_bekommt_keinen_schluessel():
+    quelle = lies(ELECTRON / "main.cjs")
+    anfang = quelle.index("function spielOeffnen(")
+    fenster = quelle[anfang : quelle.index("async function adresseOeffnen(", anfang)]
+    assert "partition: `persist:spiel-" in fenster
+    assert "contextIsolation: true" in fenster
+    assert "sandbox: true" in fenster
+    assert "nodeIntegration: false" in fenster
+    assert "tokenArgs" not in fenster
+    assert "preload" not in fenster
 
 
 def test_nebenfenster_koennen_nachfragen():

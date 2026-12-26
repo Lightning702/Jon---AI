@@ -808,16 +808,6 @@ ipcMain.handle("update:install", async (_event, installerPath) => {
   setTimeout(() => void quitJon(), 900);
   return { ok: true };
 });
-ipcMain.handle("window:moveBy", (_event, dx, dy) => {
-  if (!mainWindow) return;
-  if (mainWindow.isMaximized()) {
-    mainWindow.unmaximize();
-    return;
-  }
-  const [x, y] = mainWindow.getPosition();
-  mainWindow.setPosition(Math.round(x + dx), Math.round(y + dy));
-});
-
 ipcMain.handle("auth:token", async () => refreshToken());
 ipcMain.handle("design:icon", (_event, daten) => {
   try {
@@ -936,8 +926,67 @@ function istEigeneSeite(url) {
   }
 }
 
+const spielfenster = new Map();
+
+function spielAdresse(url) {
+  try {
+    const ziel = new URL(url);
+    const id = ziel.searchParams.get("jonspiel") || "";
+    if (ziel.protocol !== "http:" || ziel.hostname !== "127.0.0.1" || !/^[a-z0-9_-]{2,40}$/.test(id)) return null;
+    return { id, herkunft: ziel.origin };
+  } catch {
+    return null;
+  }
+}
+
+function spielOeffnen(url, spiel) {
+  const offen = spielfenster.get(spiel.id);
+  if (offen && !offen.isDestroyed()) {
+    if (offen.isMinimized()) offen.restore();
+    offen.show();
+    offen.focus();
+    if (!offen.webContents.getURL().startsWith(spiel.herkunft + "/")) void offen.loadURL(url);
+    return;
+  }
+  const fenster = new BrowserWindow({
+    width: 1440,
+    height: 860,
+    minWidth: 960,
+    minHeight: 600,
+    backgroundColor: "#0e1730",
+    autoHideMenuBar: true,
+    icon: fensterSymbol(),
+    webPreferences: {
+      partition: `persist:spiel-${spiel.id}`,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  spielfenster.set(spiel.id, fenster);
+  fenster.setMenu(null);
+  fenster.maximize();
+  fenster.webContents.session.setPermissionRequestHandler((_wc, recht, cb) => cb(recht === "pointerLock" || recht === "fullscreen"));
+  fenster.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  fenster.webContents.on("will-navigate", (event, ziel) => {
+    if (!ziel.startsWith(spiel.herkunft + "/")) event.preventDefault();
+  });
+  fenster.webContents.on("before-input-event", (event, taste) => {
+    if (taste.type !== "keyDown" || taste.key !== "F11") return;
+    event.preventDefault();
+    fenster.setFullScreen(!fenster.isFullScreen());
+  });
+  fenster.on("closed", () => spielfenster.delete(spiel.id));
+  void fenster.loadURL(url);
+}
+
 async function adresseOeffnen(url) {
   if (!url) return;
+  const spiel = spielAdresse(url);
+  if (spiel) {
+    spielOeffnen(url, spiel);
+    return;
+  }
   if (istEigeneSeite(url)) {
     shell.openExternal(url);
     return;

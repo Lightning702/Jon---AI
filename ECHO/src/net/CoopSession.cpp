@@ -674,7 +674,7 @@ void CoopSession::handle(const js::Value& msg) {
         const js::Value& state = msg.get("state");
         if (state.isObject()) applyWorld(state.get("world"));
         currentPhase = COOP_PLAYING;
-        statusLine = "Koop laeuft";
+        statusLine = "Koop läuft";
         spawnSignal = true;
         forceSend = true;
         return;

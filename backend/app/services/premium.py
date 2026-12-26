@@ -55,7 +55,7 @@ FEATURES = {
 }
 KONTINGENT = {"harness": 3, "fachteam": 1}
 WERKZEUGE = {"team": "fachteam", "deep_learning": "recherche", "create_image": "studio", "create_pptx": "studio", "youtube_transkript": "stimmen", "understand_screen": "bildschirm", "recall_screen": "bildschirm", "ausloeser": "automatik"}
-FREIE_SPIELE = {"blockwelt"}
+FREIE_SPIELE = {"blockwelt", "rennspiel"}
 
 
 def unbegrenzt() -> bool:

@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an Jon.
 
+## [4.66.9] — 2026-12-26
+
+### STURMKRONE, ein neues ECHO und alle Spiele überarbeitet
+
+- **STURMKRONE:** Neues Battle Royale mit Bauen. In der Kronenjagd sammelst du drei Splitter, schmiedest die Krone und hältst sie 90 Sekunden. Dazu Solo, Duo, Trupp, 1 gegen 1 in der Arena, Schnelles Gefecht und Übungsinsel, gegen Bots oder echte Spieler im selben Netz. Mit Fahrzeugen, Outfits, Emotes, freier Tastenbelegung und Mausempfindlichkeit. Fremde Modelle stehen mit Urheber und Lizenz in `spiele/STURMKRONE/QUELLEN.md`.
+- **Bauteile bearbeiten:** G oder die vordere Seitentaste der Maus öffnet dein Bauteil. In Wänden wählst du neun Felder für Türen, Fenster und Durchgänge, in Böden und Dächern vier Viertel. Bei Treppen ziehst du den Weg nach oben und bekommst eine schmale Treppe, eine Ecktreppe oder eine Wendetreppe. Rechtsklick setzt zurück. Wer will, bestätigt schon beim Loslassen der Maus. Bearbeiten kann man nur eigene Teile und die des Teams.
+- **ECHO ganz neu:** Vom Parkdeck geht es hinunter in die verlassene Klinik St. Elias, mit einer blinden Verfolgerin, 22 Schreckmomenten und zwei Enden. ECHO ist jetzt ein Spiel für eine Person.
+- **AETHERIA, Blockwelt, STARFALL und Katzenhof:** Neue Modelle, neue Aufgaben und viele behobene Fehler. Das Schwarze Loch in STARFALL sieht deutlich besser aus, in der Blockwelt springst du mit gehaltener Leertaste weiter und stellst die Maus in den Einstellungen ein.
+- **BLITZBAHN entfernt:** Das Spiel ist nicht mehr Teil von Jon.
+- **Verbindungen schneller erreichbar:** Telegram, Mail und Kalender öffnest du über das Werkzeugmenü oder mit `/verbindungen`.
+- **Mini Jon:** Fällt die 3D-Grafik aus, baut Mini Jon sie selbst neu auf.
+
 ## [4.66.8] — 2026-11-22
 
 ### Ollama vom USB-Stick, neue Bild-KIs, ein Unzensiert-Schalter für alles

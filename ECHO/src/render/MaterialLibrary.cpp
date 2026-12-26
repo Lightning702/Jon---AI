@@ -72,6 +72,8 @@ inline float spotStain(const Vec2& uv, float scale, float off, float threshold) 
     return smoothstepf(threshold, threshold + 0.18f, n);
 }
 
+thread_local bool nahtlos = false;
+
 template <typename F>
 void generateMaps(int res, MatMaps& m, F fn, float normalStrength) {
     m.albedo.allocate(res, res, 4);
@@ -83,6 +85,24 @@ void generateMaps(int res, MatMaps& m, F fn, float normalStrength) {
         for (int x = 0; x < res; x++) {
             Vec2 uv = uvAt(x, y, res);
             Sample s = fn(uv, x, y);
+            if (nahtlos) {
+                const float rand = 0.86f;
+                float bu = smoothstepf(rand, 1.0f, uv.x), bv = smoothstepf(rand, 1.0f, uv.y);
+                auto misch = [](Sample a, const Sample& b, float k) {
+                    a.albedo = lerp(a.albedo, b.albedo, k);
+                    a.rough = lerpf(a.rough, b.rough, k);
+                    a.metal = lerpf(a.metal, b.metal, k);
+                    a.ao = lerpf(a.ao, b.ao, k);
+                    a.height = lerpf(a.height, b.height, k);
+                    return a;
+                };
+                if (bu > 0.0f) s = misch(s, fn(Vec2(uv.x - 1.0f, uv.y), x, y), bu);
+                if (bv > 0.0f) {
+                    Sample o = fn(Vec2(uv.x, uv.y - 1.0f), x, y);
+                    if (bu > 0.0f) o = misch(o, fn(Vec2(uv.x - 1.0f, uv.y - 1.0f), x, y), bu);
+                    s = misch(s, o, bv);
+                }
+            }
             Vec3 enc = linToSrgb(s.albedo);
             m.albedo.set(x, y, Vec4(enc.x, enc.y, enc.z, 1.0f));
             m.orm.set(x, y, Vec3(saturate(s.ao), saturate(s.rough), saturate(s.metal)));
@@ -644,6 +664,65 @@ void genCloth(int res, MatMaps& m, const Vec3& base, float seed) {
     }, 1.8f);
 }
 
+void genModell(int res, MatMaps& m, int kind, float seed) {
+    generateMaps(res, m, [&](const Vec2& uv, int x, int y) -> Sample {
+        Sample s;
+        float grob = fbm2(Vec2(uv.x * 6.0f + seed, uv.y * 6.0f), 4);
+        float fein = fbm2(Vec2(uv.x * 60.0f + seed, uv.y * 60.0f), 4);
+        float ton = 1.0f;
+        s.metal = 0.0f;
+        s.ao = 1.0f;
+        s.height = 0.5f;
+        switch (kind) {
+        case 0:
+            ton = 0.96f + 0.06f * grob;
+            s.rough = 0.42f + 0.10f * fein;
+            break;
+        case 1: {
+            float faden = std::max(std::sin(uv.x * 96.0f * TAU), std::sin(uv.y * 96.0f * TAU)) * 0.5f + 0.5f;
+            ton = 0.90f + 0.10f * faden + 0.08f * (grob - 0.5f);
+            s.rough = 0.86f;
+            s.height = 0.5f + 0.10f * faden;
+            break;
+        }
+        case 2: {
+            float faser = fbm2(Vec2(uv.x * 70.0f + seed, uv.y * 5.0f), 4);
+            float ring = fractf(uv.x * 9.0f + fbm2(Vec2(uv.x * 4.0f + seed, uv.y * 1.2f), 3) * 2.0f);
+            ton = 0.72f + 0.34f * faser + 0.12f * ring;
+            s.rough = 0.74f + 0.12f * faser;
+            s.height = 0.4f + 0.30f * faser;
+            break;
+        }
+        case 3: {
+            float korn = fbm2(Vec2(uv.x * 24.0f + seed, uv.y * 24.0f), 5);
+            ton = 0.72f + 0.34f * korn + 0.18f * (grob - 0.5f);
+            s.rough = 0.90f;
+            s.height = 0.35f + 0.45f * korn;
+            s.ao = saturate(0.82f + 0.3f * korn);
+            break;
+        }
+        case 4:
+            ton = 0.84f + 0.24f * fein;
+            s.rough = 0.80f;
+            s.height = 0.45f + 0.15f * fein;
+            break;
+        case 5: {
+            float strich = fbm2(Vec2(uv.x * 200.0f + seed, uv.y * 8.0f), 3);
+            ton = 0.88f + 0.16f * strich;
+            s.rough = 0.34f + 0.14f * strich;
+            s.metal = 0.35f;
+            break;
+        }
+        default:
+            ton = 1.0f;
+            s.rough = 0.55f;
+            break;
+        }
+        s.albedo = Vec3(0.80f * ton);
+        return s;
+    }, kind == 3 ? 1.8f : 1.1f);
+}
+
 void buildBlueNoise(Image& img, int size) {
     img.allocate(size, size, 1);
     Rng rng(0xB10E0F51);
@@ -705,6 +784,7 @@ void MaterialLibrary::generate(int resolution) {
 
     auto gen = [&](int id) {
         MatMaps& m = maps[(size_t)id];
+        nahtlos = id != MAT_VENT_GRATE && id != MAT_PAPER && id != MAT_SERVER_RACK && id != MAT_LIGHT_PANEL && id != MAT_CEILING_TILE;
         switch (id) {
         case MAT_TILE_WALL:       genTileWall(res, m, Vec3(0.145f, 0.205f, 0.195f), 0.75f, 11.0f); break;
         case MAT_TILE_WALL_GREEN: genTileWall(res, m, Vec3(0.105f, 0.185f, 0.150f), 0.85f, 23.0f); break;
@@ -740,6 +820,13 @@ void MaterialLibrary::generate(int resolution) {
         case MAT_HAIR:            genHair(res, m, Vec3(0.055f, 0.042f, 0.036f), 137.0f); break;
         case MAT_CLOTH_WHITE:     genCloth(res, m, Vec3(0.520f, 0.516f, 0.498f), 139.0f); break;
         case MAT_CLOTH_SCRUB:     genCloth(res, m, Vec3(0.105f, 0.190f, 0.205f), 149.0f); break;
+        case MAT_MODELL_GLATT:
+        case MAT_MODELL_STOFF:
+        case MAT_MODELL_HOLZ:
+        case MAT_MODELL_STEIN:
+        case MAT_MODELL_LAUB:
+        case MAT_MODELL_METALL:
+        case MAT_MODELL_LICHT:    genModell(res, m, id - MAT_MODELL_GLATT, 151.0f + id); break;
         default:                  genConcrete(res, m, Vec3(0.3f), 0.0f, 1.0f); break;
         }
     };
@@ -823,6 +910,12 @@ void MaterialLibrary::generate(int resolution) {
     defs[MAT_HAIR].uvScale = Vec2(2.2f, 2.2f);
     defs[MAT_CLOTH_WHITE].uvScale = Vec2(1.5f, 1.5f);
     defs[MAT_CLOTH_SCRUB].uvScale = Vec2(1.5f, 1.5f);
+    for (int i = MAT_MODELL_GLATT; i <= MAT_MODELL_LICHT; i++) defs[i].tint = Vec3(1.18f);
+    defs[MAT_MODELL_LAUB].tint = Vec3(0.62f, 0.70f, 0.46f);
+    defs[MAT_MODELL_STOFF].uvScale = Vec2(3.0f, 3.0f);
+    defs[MAT_MODELL_HOLZ].uvScale = Vec2(1.2f, 1.2f);
+    defs[MAT_MODELL_STEIN].uvScale = Vec2(0.8f, 0.8f);
+    defs[MAT_MODELL_LICHT].emissiveStrength = 1.6f;
 
     Image bn;
     buildBlueNoise(bn, 64);

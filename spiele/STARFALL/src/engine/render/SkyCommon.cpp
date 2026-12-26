@@ -123,8 +123,8 @@ vec3 starLayer(vec3 direction, float cellScale, float density, float brightness,
                 if (random.z > density) continue;
                 vec3 starPosition = offset + random - local;
                 float distanceToStar = length(starPosition);
-                float core = exp(-distanceToStar * distanceToStar * 900.0);
-                float halo = exp(-distanceToStar * distanceToStar * 42.0) * 0.06;
+                float core = exp(-distanceToStar * distanceToStar * 620.0);
+                float halo = exp(-distanceToStar * distanceToStar * 90.0) * 0.05;
                 float magnitude = pow(skyHash11(random.x * 91.7 + random.y * 13.1), 5.0);
                 float temperature = mix(2600.0, 19000.0, pow(random.y, 1.7));
                 vec3 tint = blackBodyRadiance(temperature, 1.0);
@@ -154,17 +154,22 @@ vec3 nebulaField(vec3 direction, float time, int detail) {
 
 vec3 galacticPlane(vec3 direction, int detail) {
     float height = abs(direction.y);
-    float band = exp(-height * height * 34.0);
+    direction = vec3(direction.x, direction.y * 0.82 - direction.z * 0.57, direction.y * 0.57 + direction.z * 0.82);
+    height = abs(direction.y + 0.05 * sin(direction.x * 5.0));
+    float band = exp(-height * height * 26.0);
     float structure = skyFractal(direction * 7.0 + vec3(3.1, 0.0, 9.4), detail >= 2 ? 5 : 3);
     float dustLane = detail >= 2 ? smoothstep(0.30, 0.72, skyFractal(direction * 13.0 + 21.0, 4)) : 0.0;
-    vec3 core = vec3(0.52, 0.44, 0.34) * band * structure;
-    return core * (1.0 - dustLane * 0.72) * 0.34;
+    float bulge = exp(-dot(direction - vec3(0.86, 0.0, 0.5), direction - vec3(0.86, 0.0, 0.5)) * 2.2);
+    float clouds = pow(structure, 2.2) * 2.1;
+    vec3 core = mix(vec3(0.30, 0.38, 0.62), vec3(0.78, 0.55, 0.34), clamp(bulge * 1.4, 0.0, 1.0)) * band * clouds;
+    float lane = exp(-height * height * 160.0) * dustLane;
+    return core * (1.0 - dustLane * 0.45 - lane * 0.5) * (0.30 + bulge * 0.75);
 }
 
 vec3 sampleDeepSky(vec3 direction, float time, int detail) {
     vec3 result = vec3(0.0);
-    result += starLayer(direction, 220.0, 0.14, 5.2, 0.0);
-    if (detail >= 1) result += starLayer(direction, 96.0, 0.10, 12.0, 37.0);
+    result += starLayer(direction, 220.0, 0.30, 6.5, 0.0);
+    if (detail >= 1) result += starLayer(direction, 96.0, 0.20, 15.0, 37.0);
     if (detail >= 2) result += starLayer(direction, 42.0, 0.06, 26.0, 91.0);
     result += galacticPlane(direction, detail);
     if (detail >= 1) result += nebulaField(direction, time, detail);

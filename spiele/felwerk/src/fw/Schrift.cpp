@@ -208,9 +208,22 @@ void Schrift::rahmen(float x, float y, float breite, float hoehe, float staerke,
     flaeche(x + breite - staerke, y + staerke, staerke, hoehe - staerke * 2.0f, farbe);
 }
 
+unsigned char zeichenBei(const std::string& inhalt, size_t& i) {
+    unsigned char c = static_cast<unsigned char>(inhalt[i]);
+    if ((c == 0xC2 || c == 0xC3) && i + 1 < inhalt.size()) {
+        unsigned char d = static_cast<unsigned char>(inhalt[i + 1]);
+        if (d >= 0x80 && d < 0xC0) {
+            ++i;
+            return static_cast<unsigned char>(c == 0xC3 ? d + 0x40 : d);
+        }
+    }
+    return c;
+}
+
 void Schrift::text(float x, float y, const std::string& inhalt, Farbe farbe, float mass) {
     float stift = x;
-    for (unsigned char c : inhalt) {
+    for (size_t i = 0; i < inhalt.size(); ++i) {
+        unsigned char c = zeichenBei(inhalt, i);
         const Zeichen& z = zeichen[c];
         if (c == ' ' || z.breite <= 0.0f) {
             stift += (z.vorschub > 0.0f ? z.vorschub : hoeheZeile * 0.3f) * mass;
@@ -227,7 +240,8 @@ void Schrift::textMittig(float mitteX, float y, const std::string& inhalt, Farbe
 
 float Schrift::textBreite(const std::string& inhalt, float mass) const {
     float summe = 0.0f;
-    for (unsigned char c : inhalt) {
+    for (size_t i = 0; i < inhalt.size(); ++i) {
+        unsigned char c = zeichenBei(inhalt, i);
         const Zeichen& z = zeichen[c];
         summe += (z.vorschub > 0.0f ? z.vorschub : hoeheZeile * 0.3f) * mass;
     }

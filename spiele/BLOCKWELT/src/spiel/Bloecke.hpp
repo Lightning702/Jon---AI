@@ -24,7 +24,8 @@ enum Block : unsigned char {
     SANDSTEIN = 14,
     ENDERPERLE = 15,
     TNT = 16,
-    BLOCK_ANZAHL = 17
+    STERNSTEIN = 17,
+    BLOCK_ANZAHL = 18
 };
 
 struct Blockart {
@@ -60,7 +61,8 @@ inline const Blockart& blockart(unsigned char id) {
         {"Kaktus", 15, 14, 15, true, false, ausByte(60, 118, 38)},
         {"Sandstein", 16, 16, 16, true, false, ausByte(214, 201, 154)},
         {"Enderperle", 17, 17, 17, true, false, ausByte(24, 108, 92)},
-        {"TNT", 19, 18, 19, true, false, ausByte(196, 58, 38)}};
+        {"TNT", 19, 18, 19, true, false, ausByte(196, 58, 38)},
+        {"Sternstein", 20, 20, 20, true, false, ausByte(255, 214, 120)}};
     return arten[id < BLOCK_ANZAHL ? id : 0];
 }
 
@@ -68,7 +70,7 @@ inline bool istFest(unsigned char id) { return blockart(id).fest; }
 inline bool istLuft(unsigned char id) { return id == LUFT; }
 inline bool istFluessig(unsigned char id) { return id == WASSER; }
 inline bool istDurchsichtig(unsigned char id) { return blockart(id).durchsichtig; }
-inline bool leuchtet(unsigned char id) { return id == ENDERPERLE; }
+inline bool leuchtet(unsigned char id) { return id == ENDERPERLE || id == STERNSTEIN; }
 inline Vec3 kachelfarbe(unsigned char id) { return blockart(id).anzeige; }
 
 }

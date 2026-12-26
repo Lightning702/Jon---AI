@@ -38,7 +38,7 @@ void NetClient::setError(const std::string& text) {
 bool NetClient::connect(const std::string& host, int port) {
     disconnect();
     if (host.empty() || port <= 0 || port > 65535) {
-        setError("Adresse unvollstaendig");
+        setError("Adresse unvollständig");
         status.store(NET_FAILED);
         return false;
     }
@@ -105,7 +105,7 @@ void NetClient::pushIncoming(const std::string& line) {
 
 void NetClient::threadMain(std::string host, int port) {
     if (!winsockAcquire()) {
-        setError("Netzwerk nicht verfuegbar");
+        setError("Netzwerk nicht verfügbar");
         status.store(NET_FAILED);
         return;
     }

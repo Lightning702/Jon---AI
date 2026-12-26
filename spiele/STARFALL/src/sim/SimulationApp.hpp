@@ -10,6 +10,8 @@
 #include "../engine/ui/UIRenderer.hpp"
 #include "BlackHoleModel.hpp"
 #include "ObserverController.hpp"
+#include "Research.hpp"
+#include "StarInfall.hpp"
 
 #include <string>
 
@@ -31,6 +33,11 @@ struct SimulationOptions {
     bool qualityAutomatic = true;
     ObserverMode observerMode = ObserverMode::Orbit;
     std::string screenshotPath;
+    bool startFrozen = false;
+    bool strictPhysics = false;
+    f64 startTime = 0.0;
+    f64 starAge = 0.0;
+    f64 fixedStep = 0.0;
 };
 
 class SimulationApp {
@@ -48,6 +55,11 @@ private:
     void drawPhysicsPanel();
     void drawControlPanel();
     void drawScalePanel();
+    void drawResearchPanel();
+    void drawInsight();
+    void updateResearch(f64 stepSeconds);
+    void throwStar();
+    void takePhoto();
     void captureScreenshot(const std::string& path);
     void setNotice(const std::string& text, f64 seconds);
 
@@ -73,7 +85,16 @@ private:
     std::string noticeText;
     f64 noticeTimer = 0.0;
     f64 elapsedSeconds = 0.0;
-    f64 frozenSeconds = 0.0;
+    f64 flowTime = 0.0;
+    f64 insightTimer = 0.0;
+    i32 insightIndex = -1;
+    StarInfall star;
+    Research research;
+    bool timeFrozen = false;
+    bool cinematicColors = true;
+    bool photoRequested = false;
+    bool photographed = false;
+    bool researchVisible = true;
     f64 stillSeconds = 0.0;
     DVec3 lastObserverRadii = DVec3(1.0e30, 0.0, 0.0);
     Quat lastOrientation;
@@ -85,7 +106,7 @@ private:
     u32 activePreset = 0;
     u32 selectedControl = 0;
     bool interfaceVisible = true;
-    bool controlsVisible = true;
+    bool controlsVisible = false;
     bool screenshotTaken = false;
 };
 

@@ -4,9 +4,8 @@
 #include "../render/Renderer.h"
 #include "../ui/UIRenderer.h"
 #include "../audio/AudioEngine.h"
-#include "../game/Game.h"
+#include "../klinik/Klinik.h"
 #include "../aetheria/AetheriaGame.h"
-#include "../game/Campaign.h"
 
 namespace felworks {
 
@@ -57,7 +56,7 @@ private:
     UIRenderer ui;
     AudioEngine audio;
 
-    Scope<Game> echoGame;
+    Scope<klinik::Klinik> echoGame;
     Scope<aeth::AetheriaGame> aetheriaGame;
     bool echoReady = false;
     bool aetheriaReady = false;
@@ -72,13 +71,10 @@ private:
     int selected = 0;
     float blendToAetheria = 0.0f;
 
-    World echoPreview;
-    PropLibrary props;
     aeth::AetheriaWorld aetherPreview;
     bool previewBuilt = false;
 
     CameraData previewCam;
-    em::Vec3 previewBase, previewDir;
     float previewPhase = 0.0f;
 
     struct Particle {
@@ -100,9 +96,10 @@ private:
     int testFrames = 0;
     int testCard = -1;
     int testPlay = -1;
+    int testResult = 0;
     bool testMapOpen = false;
     bool testAutoRun = false;
-    int seedTest = 0;
+    std::string testOrt;
     std::string shotPath;
 
 public:
@@ -112,9 +109,10 @@ public:
         testCard = card;
     }
     void setTestPlay(int card) { testPlay = card; }
+    int result() const { return testResult; }
     void setTestMapOpen(bool open) { testMapOpen = open; }
     void setTestAutoRun(bool run) { testAutoRun = run; }
-    void setSeedTest(int count) { seedTest = count; }
+    void setTestOrt(const std::string& s) { testOrt = s; }
 };
 
 }

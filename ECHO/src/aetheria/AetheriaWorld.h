@@ -26,6 +26,9 @@ enum FloraType {
 struct FloraMesh {
     echo::Mesh mesh;
     em::AABB bounds;
+    std::vector<Ref<echo::Mesh>> close, distant;
+    std::vector<float> sizes;
+    float closeRange = 14.0f;
     float collisionRadius = 0.0f;
     bool castShadow = true;
 };
@@ -53,7 +56,22 @@ struct WildlifeAgent {
     float respawn = 0.0f;
     float attackCooldown = 0.0f;
     bool alive = true;
+    em::Vec3 home;
+    float homeRadius = 0.0f;
 };
+
+struct CreaturePart {
+    Ref<echo::Mesh> mesh;
+    em::Vec3 pivot;
+    int role = 0;
+};
+
+struct CreatureModel {
+    std::vector<CreaturePart> parts;
+    float scale = 1.0f;
+};
+
+enum { SPECIES_COUNT = 10 };
 
 struct Settlement {
     em::Vec3 center;
@@ -96,6 +114,7 @@ class AetheriaWorld {
 public:
     void generate(u64 seed);
     void destroy();
+    void setModels(const echo::ModellBuch* b) { book = b; }
 
     void update(float dt, float time, const em::Vec3& viewPos);
     void collectRender(echo::Renderer& renderer, const echo::CameraData& cam, float viewDistance);
@@ -121,6 +140,8 @@ public:
     int villageAt(const em::Vec3& p, float extra) const;
     int landmarkAt(const em::Vec3& p, float extra) const;
     int harvestableNear(const em::Vec3& p, float radius) const;
+    bool stallNear(const em::Vec3& p, float radius) const;
+    int stallCount() const;
     int nearestOfType(const em::Vec3& p, int floraType, float maxDistance) const;
     int floraTypeOf(int index) const;
     const char* harvestName(int floraType) const;
@@ -131,6 +152,10 @@ public:
 
 private:
     void buildFloraMeshes();
+    void loadModelMeshes();
+    void placeLivestock(em::Rng& rng, const Settlement& s);
+    void walkAgent(WildlifeAgent& a, float speed, float dt);
+    void drawCreature(echo::Renderer& renderer, const echo::CameraData& cam, const WildlifeAgent& a) const;
     void scatterFlora(em::Rng& rng);
     void buildWater();
     void placeSettlements(em::Rng& rng);
@@ -153,6 +178,9 @@ private:
     std::vector<BoxCollider> boxes;
     echo::HumanRig villagerRig;
     std::vector<echo::HumanInstance> villagers;
+    std::vector<WildlifeAgent> livestock;
+    CreatureModel creatures[SPECIES_COUNT];
+    const echo::ModellBuch* book = nullptr;
     em::Rng worldRng;
 
     Ref<echo::Mesh> waterMesh;

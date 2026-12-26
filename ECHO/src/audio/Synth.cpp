@@ -560,6 +560,110 @@ void genBoneCrack(SoundClip& c, int sr, Rng& rng) {
 
 }
 
+void genPhone(SoundClip& c, int sr, Rng& rng) {
+    allocate(c, sr, 3.0f);
+    for (size_t i = 0; i < c.samples.size(); i++) {
+        float t = (float)i / sr;
+        float an = t < 1.35f ? 1.0f : std::exp(-(t - 1.35f) * 7.0f);
+        float schlag = std::fmod(t * 22.0f, 1.0f);
+        float h = std::exp(-schlag * 5.0f);
+        float s = std::sin(TAU * 1180.0f * t) + 0.7f * std::sin(TAU * 1547.0f * t) + 0.35f * std::sin(TAU * 2790.0f * t) + 0.2f * std::sin(TAU * 4120.0f * t);
+        c.samples[i] = s * h * an + rng.range(-1.0f, 1.0f) * h * h * 0.12f * an;
+    }
+    fadeEdges(c, 0.002f, 0.05f);
+    normalize(c, 0.8f);
+}
+
+void genThunder(SoundClip& c, int sr, Rng& rng) {
+    allocate(c, sr, 6.5f);
+    Biquad tief, mitte;
+    tief.lowpass(120.0f, 0.7f, (float)sr);
+    mitte.lowpass(900.0f, 0.7f, (float)sr);
+    float roll = 0.0f, ziel = 1.0f;
+    for (size_t i = 0; i < c.samples.size(); i++) {
+        float t = (float)i / sr;
+        if (i % (sr / 9) == 0) ziel = rng.range(0.25f, 1.0f);
+        roll += (ziel - roll) * 0.0006f;
+        float n = rng.range(-1.0f, 1.0f);
+        float krach = t < 0.5f ? std::exp(-t * 7.0f) * 0.9f : 0.0f;
+        c.samples[i] = tief.process(n) * 5.0f * roll * std::exp(-t * 0.55f) * clampf(t * 9.0f, 0.0f, 1.0f) + mitte.process(n) * krach;
+    }
+    fadeEdges(c, 0.003f, 1.2f);
+    normalize(c, 0.95f);
+}
+
+void genMotor(SoundClip& c, int sr, Rng& rng, float dur, bool anlasser) {
+    allocate(c, sr, dur);
+    Biquad f;
+    f.lowpass(anlasser ? 900.0f : 420.0f, 0.8f, (float)sr);
+    float p = 0.0f;
+    for (size_t i = 0; i < c.samples.size(); i++) {
+        float t = (float)i / sr;
+        float u = t / dur;
+        float hz = anlasser ? 11.0f - 3.5f * u + std::sin(t * 9.0f) * 0.7f : 31.0f;
+        p += hz / sr;
+        float z = std::fmod(p, 1.0f);
+        float puls = std::exp(-z * (anlasser ? 5.0f : 3.2f));
+        float n = rng.range(-1.0f, 1.0f);
+        float heul = anlasser ? std::sin(TAU * p * 19.0f) * 0.25f * (0.5f + puls) : std::sin(TAU * p * 2.0f) * 0.35f + std::sin(TAU * p * 3.0f) * 0.18f;
+        c.samples[i] = f.process(puls * (n * 0.6f + 0.7f)) + heul;
+    }
+    if (anlasser) fadeEdges(c, 0.02f, 0.25f);
+    c.looping = !anlasser;
+    normalize(c, 0.8f);
+}
+
+void genAlarm(SoundClip& c, int sr) {
+    allocate(c, sr, 2.0f);
+    float p = 0.0f;
+    for (size_t i = 0; i < c.samples.size(); i++) {
+        float t = (float)i / sr;
+        float hz = 420.0f + 240.0f * (0.5f - 0.5f * std::cos(TAU * t * 0.5f));
+        p += hz / sr;
+        float z = std::fmod(p, 1.0f);
+        c.samples[i] = saturate((z * 2.0f - 1.0f) * 0.7f + std::sin(TAU * p) * 0.6f, 1.6f);
+    }
+    c.looping = true;
+    normalize(c, 0.55f);
+}
+
+void genLaugh(SoundClip& c, int sr, Rng& rng) {
+    allocate(c, sr, 2.3f);
+    Biquad f1, f2;
+    f1.bandpass(980.0f, 4.0f, (float)sr);
+    f2.bandpass(2500.0f, 5.0f, (float)sr);
+    float p = 0.0f;
+    for (size_t i = 0; i < c.samples.size(); i++) {
+        float t = (float)i / sr;
+        float k = std::fmod(t, 0.235f) / 0.235f;
+        int n = (int)(t / 0.235f);
+        float hz = 520.0f - n * 22.0f + 90.0f * (1.0f - k);
+        p += hz / sr;
+        float z = std::fmod(p, 1.0f) * 2.0f - 1.0f;
+        float h = clampf(k * 12.0f, 0.0f, 1.0f) * std::exp(-k * 4.2f) * (1.0f - t / 2.6f);
+        float s = z * 0.7f + rng.range(-1.0f, 1.0f) * 0.3f;
+        c.samples[i] = (f1.process(s) + 0.6f * f2.process(s)) * h;
+    }
+    fadeEdges(c, 0.004f, 0.2f);
+    normalize(c, 0.85f);
+}
+
+void genLullaby(SoundClip& c, int sr, Rng& rng) {
+    static const int NOTEN[] = { 76, 79, 76, 72, 74, 76, 71, -1, 74, 77, 74, 71, 72, 74, 69, -1 };
+    allocate(c, sr, 10.5f);
+    for (int n = 0; n < 16; n++) {
+        if (NOTEN[n] < 0) continue;
+        float hz = 440.0f * std::pow(2.0f, (NOTEN[n] - 69) / 12.0f) * (1.0f + rng.range(-0.012f, 0.012f));
+        size_t von = (size_t)(n * 0.58f * sr);
+        for (size_t i = von; i < c.samples.size() && i < von + (size_t)(2.4f * sr); i++) {
+            float t = (float)(i - von) / sr;
+            c.samples[i] += (std::sin(TAU * hz * t) + 0.5f * std::sin(TAU * hz * 3.01f * t) * std::exp(-t * 6.0f) + 0.2f * std::sin(TAU * hz * 6.2f * t) * std::exp(-t * 14.0f)) * std::exp(-t * 2.6f);
+        }
+    }
+    fadeEdges(c, 0.004f, 0.4f);
+    normalize(c, 0.7f);
+}
+
 void SoundBank::generate(int sampleRate) {
     Clock clock;
     Rng rng(0xA0D10);
@@ -613,6 +717,16 @@ void SoundBank::generate(int sampleRate) {
     genSlamHit(clips[SFX_SLAM_HIT], sampleRate, rng);
     genCloseBreath(clips[SFX_BREATH_CLOSE], sampleRate, rng);
     genBoneCrack(clips[SFX_BONE_CRACK], sampleRate, rng);
+    genPhone(clips[SFX_PHONE_RING], sampleRate, rng);
+    genThunder(clips[SFX_THUNDER], sampleRate, rng);
+    genMotor(clips[SFX_CAR_FAIL], sampleRate, rng, 1.7f, true);
+    genMotor(clips[SFX_CAR_RUN], sampleRate, rng, 2.0f, false);
+    genMotor(clips[SFX_GENERATOR], sampleRate, rng, 2.0f, false);
+    genAlarm(clips[SFX_ALARM], sampleRate);
+    genLaugh(clips[SFX_LAUGH], sampleRate, rng);
+    genNoiseTexture(clips[SFX_RAIN], sampleRate, rng, 5.0f, 900.0f, 9000.0f, 0.4f, true);
+    genImpact(clips[SFX_FUSE], sampleRate, rng, 0.5f, 620.0f, 6.0f, 16.0f, 0.5f);
+    genLullaby(clips[SFX_LULLABY], sampleRate, rng);
 
     size_t total = 0;
     for (int i = 0; i < SFX_COUNT; i++) total += clips[i].samples.size();

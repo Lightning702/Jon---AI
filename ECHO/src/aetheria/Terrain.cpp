@@ -10,7 +10,7 @@ namespace aeth {
 namespace {
 
 const char* kBiomeNames[BIOME_COUNT] = {
-    "Wiesengrund", "Tiefwald", "Goldhain", "Hochland", "Firnkamm", "Nebelmoor", "Muschelkueste"
+    "Wiesengrund", "Tiefwald", "Goldhain", "Hochland", "Firnkamm", "Nebelmoor", "Muschelküste"
 };
 
 float ridged(Vec2 p, int octaves, float seed) {

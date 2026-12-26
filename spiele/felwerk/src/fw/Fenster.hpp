@@ -60,6 +60,7 @@ public:
     void tasteMelden(unsigned schluessel, bool gedrueckt);
     void maustasteMelden(Maustaste taste, bool gedrueckt);
     void mausMelden(float x, float y);
+    void rohmausMelden(float x, float y, bool absolut);
     void radMelden(float wert);
     void groesseMelden(int breite, int hoehe);
     void fokusMelden(bool wert);
@@ -86,6 +87,11 @@ private:
     bool maustastenVorher[3] = {};
     float mausX = 0.0f;
     float mausY = 0.0f;
+    void rohmausAnmelden();
+    bool rohmaus = false;
+    bool rohBekannt = false;
+    float rohX = 0.0f;
+    float rohY = 0.0f;
     float mausDeltaX = 0.0f;
     float mausDeltaY = 0.0f;
     float radDelta = 0.0f;
