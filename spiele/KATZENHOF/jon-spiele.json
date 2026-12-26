@@ -1,19 +1,20 @@
 {
   "sammlung": "FelWorks Game Collection",
   "herausgeber": "FelWorks",
-  "version": "1.0.0",
+  "version": "2.0.1",
   "spiele": [
     {
       "id": "katzenhof",
       "titel": "Katzenhof",
-      "genre": "Cozy Farm-Simulation",
+      "genre": "Gemütliches Hofspiel in 3D",
       "icon": "🐈",
       "typ": "web",
       "pfad": "/katzenhof",
-      "kurz": "Ein verfallener Hof, sechs Katzen, ein Sommer Zeit.",
-      "beschreibung": "Du erbst einen kleinen Hof, auf dem nur noch eine nasse Katze unter dem Karren sitzt. Du gräbst Erde um, säst Katzenminze und Goldweizen, gießt abends und erntest am nächsten Morgen. Am Holzstapel machst du aus der Ernte Futter. Wer satt ist und gestreichelt wird, fasst Vertrauen — und zutrauliche Katzen bringen dir Münzen von ihren Streifzügen mit. Davon reparierst du den Zaun, den Brunnen, die Scheune, das große Beet und zuletzt die Feuerstelle. Mit jeder Reparatur traut sich eine weitere Katze auf den Hof. Sind alle sechs da und zufrieden, sitzt am Abend die ganze Runde am Feuer. Danach darfst du einfach weiterspielen: Es gibt keine Uhr, kein Verlieren und keinen Druck.",
-      "steuerung": "WASD laufen · E benutzen · 1 Hacke · 2 Samen · 3 Gießkanne · 4 Hand · Leertaste schlafen · Tab Hofübersicht · 1-5 dort bauen · Esc zurück",
-      "version": "1.0.0"
+      "kurz": "Ein verfallener Hof, sechs Katzen und ein Buch voller Erinnerungen.",
+      "beschreibung": "Lene ist ans Meer gezogen, das Feuer ist aus, und ihre sechs Katzen sind fort. Du bringst sie heim. Säe Katzenminze und Goldweizen, gieß sie, mach Futter daraus und verkauf den Rest am Marktstand. Mit den Münzen baust du Zaun, Brunnen, Scheune, Beet und Feuerstelle wieder auf, und mit jedem Bau traut sich eine Katze zurück. Jede hat jeden Tag einen Wunsch. Wer dir ganz vertraut, führt dich zu einer vergrabenen Seite aus Lenes Hofbuch. Sind alle sechs Seiten da, feiert ihr am Feuer. Alles ist echtes 3D mit Tag und Nacht. Du kannst nichts falsch machen, und dein alter Spielstand bleibt erhalten.",
+      "steuerung": "WASD laufen · Umschalt rennen · Maus ziehen umsehen · Mausrad näher · E oder Klick benutzen · 1-4 Werkzeug · 2 noch einmal Samen wechseln · Leertaste schlafen · Tab Hofübersicht · Esc Pause",
+      "version": "2.0.1",
+      "vorschau": "vorschau/katzenhof.jpg"
     }
   ]
 }

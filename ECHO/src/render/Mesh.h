@@ -52,7 +52,11 @@ private:
 class MeshBuilder {
 public:
     void clear();
-    void setMaterial(int m) { current = m; }
+    void setMaterial(int m) {
+        if (mehrere && m != current) finishSubMesh();
+        current = m;
+    }
+    void setMehrere(bool an) { mehrere = an; }
     int material() const { return current; }
     void setColor(const em::Vec4& c) { vcolor = c; }
     void setUVScale(const em::Vec2& s) { uvScale = s; }
@@ -89,6 +93,8 @@ private:
     std::vector<Vertex> verts;
     std::vector<u32> inds;
     std::vector<SubMesh> subs;
+    bool mehrere = false;
+    void zusammenlegen();
     std::vector<em::Mat4> stack;
     em::Mat4 xform;
     em::AABB aabb;

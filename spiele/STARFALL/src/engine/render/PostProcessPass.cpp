@@ -107,11 +107,11 @@ void main() {
     float vignette = 1.0 - uVignette * smoothstep(0.28, 0.86, radial);
     mapped *= vignette;
 
-    float grain = (grainNoise(vScreenUv * 1024.0, fract(uTime)) - 0.5) * uGrain;
-    mapped += vec3(grain);
-
     mapped = mix(mapped, vec3(0.0), clamp(uFade, 0.0, 1.0));
     mapped = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
+    float brightness = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
+    float grain = grainNoise(vScreenUv * 1024.0, fract(uTime)) - 0.5;
+    mapped += vec3(grain * (uGrain * 0.9 * smoothstep(0.02, 0.35, brightness) + 1.0 / 255.0));
     fragColor = vec4(mapped, 1.0);
 }
 )GLSL";

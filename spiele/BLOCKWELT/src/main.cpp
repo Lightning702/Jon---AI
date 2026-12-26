@@ -1,3 +1,5 @@
+#include <windows.h>
+
 #include <cstdlib>
 #include <string>
 
@@ -10,6 +12,9 @@ int pruefungenLaufen();
 }
 
 int main(int anzahl, char** werte) {
+    DWORD nachbarn[2];
+    if (GetConsoleProcessList(nachbarn, 2) == 1) FreeConsole();
+
     blockwelt::Startwerte start;
     bool tests = false;
 
@@ -55,6 +60,12 @@ int main(int anzahl, char** werte) {
             i += 2;
         } else if (schalter == "-baue") {
             start.sofortBau = std::atoi(folgt(1).c_str());
+            ++i;
+        } else if (schalter == "-schrein") {
+            start.schrein = std::atoi(folgt(1).c_str());
+            ++i;
+        } else if (schalter == "-kristalle") {
+            start.kristalle = std::atoi(folgt(1).c_str());
             ++i;
         } else if (schalter == "-koopstart") {
             start.koopStarten = true;

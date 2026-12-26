@@ -33,7 +33,7 @@ bool Collection::init(Window* w, int forcedPreset, bool windowed) {
     cards[0].title = "ECHO";
     cards[0].author = "BY FELWORKS";
     cards[0].genre = "PSYCHOLOGICAL HORROR";
-    cards[0].tagline = "Ein Krankenhaus, das sich erinnert.";
+    cards[0].tagline = "Sie sieht dich nicht. Sie hört dich.";
     cards[0].accent = Vec3(0.62f, 0.86f, 0.80f);
     cards[0].deep = Vec3(0.020f, 0.032f, 0.038f);
 
@@ -44,7 +44,11 @@ bool Collection::init(Window* w, int forcedPreset, bool windowed) {
     cards[1].accent = Vec3(0.98f, 0.80f, 0.42f);
     cards[1].deep = Vec3(0.045f, 0.038f, 0.022f);
 
-    props.build();
+    echoGame = std::make_unique<klinik::Klinik>();
+    if (!echoGame->init(window, &renderer, &ui, &audio, forcedPresetValue, false)) {
+        LOG_ERROR("Klinik konnte nicht geladen werden");
+        return false;
+    }
     buildPreviewScene();
     captureCardShots();
 
@@ -56,36 +60,6 @@ bool Collection::init(Window* w, int forcedPreset, bool windowed) {
 }
 
 void Collection::buildPreviewScene() {
-    WorldConfig cfg;
-    cfg.seed = 0x4D454E55ULL;
-    echoPreview.generate(cfg, props);
-
-    int best = -1;
-    float bestLen = 0.0f;
-    for (const auto& room : echoPreview.rooms()) {
-        if (room.type != ROOM_CORRIDOR || room.floor != 1) continue;
-        float len = std::max(room.rect.w, room.rect.d);
-        if (len > bestLen) { bestLen = len; best = room.id; }
-    }
-    if (best >= 0) {
-        const Room& room = echoPreview.rooms()[(size_t)best];
-        bool alongX = room.rect.w > room.rect.d;
-        Vec2 c = room.rect.center();
-        if (alongX) {
-            previewBase = Vec3(room.rect.x + 1.4f, room.floorY + 1.62f, c.y);
-            previewDir = Vec3(1, 0, 0);
-        } else {
-            previewBase = Vec3(c.x, room.floorY + 1.62f, room.rect.z + 1.4f);
-            previewDir = Vec3(0, 0, 1);
-        }
-        for (int lid : room.lights) {
-            LightFixture& l = echoPreview.lights()[(size_t)lid];
-            if (l.broken) continue;
-            l.on = true;
-            if (l.flickerAmount < 0.18f) l.flickerAmount = 0.22f;
-        }
-    }
-
     aetherPreview.generate(0xAE71EA1AULL);
     previewBuilt = true;
 }
@@ -98,8 +72,6 @@ void Collection::shutdown() {
     if (echoGame) { echoGame->shutdown(); echoGame.reset(); }
     if (aetheriaGame) { aetheriaGame->shutdown(); aetheriaGame.reset(); }
     aetherPreview.destroy();
-    echoPreview.destroy();
-    props.destroy();
     audio.shutdown();
     ui.shutdown();
     renderer.shutdown();
@@ -108,19 +80,7 @@ void Collection::shutdown() {
 void Collection::updatePreviewCamera(float dt) {
     previewPhase += dt * 0.045f;
 
-    if (blendToAetheria < 0.5f) {
-        float drift = std::sin(previewPhase * TAU) * 0.5f + 0.5f;
-        previewCam.position = previewBase + previewDir * (drift * 3.2f);
-        previewCam.position.y = previewBase.y + std::sin(previewPhase * 3.0f) * 0.03f;
-        Vec3 target = previewBase + previewDir * 26.0f;
-        target.y = previewBase.y - 0.15f;
-        Vec3 side = normalize(cross(previewDir, Vec3(0, 1, 0)));
-        target += side * std::sin(previewPhase * 1.6f) * 1.2f;
-        previewCam.forward = normalize(target - previewCam.position);
-        previewCam.fovY = 1.02f;
-        previewCam.nearPlane = 0.05f;
-        previewCam.farPlane = 240.0f;
-    } else {
+    if (blendToAetheria >= 0.5f) {
         Vec3 anchor = aetherPreview.spawnPoint();
         float orbit = previewPhase * 0.55f;
         float radius = 26.0f + std::sin(previewPhase * 0.9f) * 6.0f;
@@ -181,16 +141,7 @@ void Collection::updateCardInput(float dt) {
 }
 
 void Collection::enterEcho() {
-    if (!echoGame) {
-        echoGame = std::make_unique<Game>();
-        if (!echoGame->initShared(window, &renderer, &ui, &audio, forcedPresetValue)) {
-            LOG_ERROR("ECHO init failed");
-            echoGame.reset();
-            state = Shell::Cards;
-            return;
-        }
-    }
-    echoGame->enterFromCollection();
+    echoGame->oeffnen();
     state = Shell::InEcho;
     stateTime = 0.0f;
     fadeTarget = 0.0f;
@@ -389,17 +340,17 @@ void Collection::drawCards() {
         ui.textShadow(c.title, x + cardW * 0.5f, textTop + ch * 0.045f, titleSize,
                       Vec4(kInk.x, kInk.y, kInk.z, 0.72f + c.hover * 0.28f), ALIGN_CENTER, titleSize * 0.13f);
 
-        ui.text(c.author, x + cardW * 0.5f, textTop + ch * 0.128f, h * 0.016f,
+        ui.text(c.author, x + cardW * 0.5f, textTop + ch * 0.045f + titleSize * 1.42f, h * 0.016f,
                 mixCol(c.accent, 0.55f + c.hover * 0.40f), ALIGN_CENTER, h * 0.008f);
 
-        ui.rect(x + cardW * 0.28f, textTop + ch * 0.168f, cardW * 0.44f, 1.2f, mixCol(c.accent, 0.22f + c.hover * 0.3f));
+        ui.rect(x + cardW * 0.28f, textTop + ch * 0.045f + titleSize * 1.42f + h * 0.030f, cardW * 0.44f, 1.2f, mixCol(c.accent, 0.22f + c.hover * 0.3f));
 
-        ui.text(c.genre, x + cardW * 0.5f, textTop + ch * 0.196f, h * 0.015f,
+        ui.text(c.genre, x + cardW * 0.5f, textTop + ch * 0.045f + titleSize * 1.42f + h * 0.042f, h * 0.015f,
                 Vec4(kFaint.x, kFaint.y, kFaint.z, 0.55f + c.hover * 0.35f), ALIGN_CENTER, h * 0.006f);
 
         if (c.hover > 0.15f) {
             auto lines = ui.font().wrap(c.tagline, h * 0.018f, cardW * 0.84f);
-            float ly = textTop + ch * 0.250f;
+            float ly = textTop + ch * 0.045f + titleSize * 1.42f + h * 0.072f;
             for (const auto& line : lines) {
                 ui.text(line, x + cardW * 0.5f, ly, h * 0.018f,
                         Vec4(kInk.x, kInk.y, kInk.z, (c.hover - 0.15f) * 0.85f), ALIGN_CENTER);
@@ -426,23 +377,7 @@ void Collection::drawCards() {
 
 void Collection::renderPreviewScene(int index, float dt) {
     if (index == 0) {
-        renderer.sky().enabled = false;
-        AtmosphereParams& atmos = renderer.atmosphere();
-        atmos.ambientTop = Vec3(0.190f, 0.212f, 0.248f);
-        atmos.ambientBottom = Vec3(0.082f, 0.090f, 0.104f);
-        atmos.fogDensity = 0.0105f;
-        atmos.fogColor = Vec3(0.070f, 0.086f, 0.104f);
-        atmos.decay = 0.5f;
-        PostParams& post = renderer.post();
-        post.exposure = 2.35f;
-        post.saturation = 0.90f;
-        post.vignette = 0.62f;
-        post.grain = 0.038f;
-
-        renderer.beginFrame(previewCam, globalTime, dt);
-        echoPreview.update(dt, globalTime, previewCam.position);
-        echoPreview.collectRender(renderer, previewCam, 40.0f);
-        renderer.render();
+        echoGame->vorschau(dt, globalTime);
     } else {
         aetherPreview.update(dt, globalTime, previewCam.position);
         aetherPreview.applySky(renderer);
@@ -536,7 +471,7 @@ void Collection::render(float dt) {
         ui.rect(w * 0.5f - h * 0.20f, h * 0.045f, h * 0.40f, h * 0.075f, Vec4(0.03f, 0.03f, 0.04f, 0.60f * a));
         ui.textShadow(buf, w * 0.5f, h * 0.062f, h * 0.026f, Vec4(kInk.x, kInk.y, kInk.z, a), ALIGN_CENTER, h * 0.008f);
         if (window->monitorCount() > 1) {
-            ui.text("SHIFT+F11  NAECHSTER BILDSCHIRM", w * 0.5f, h * 0.096f, h * 0.016f,
+            ui.text("SHIFT+F11  NÄCHSTER BILDSCHIRM", w * 0.5f, h * 0.096f, h * 0.016f,
                     Vec4(kFaint.x, kFaint.y, kFaint.z, a * 0.9f), ALIGN_CENTER, h * 0.005f);
         }
     }
@@ -549,34 +484,6 @@ void Collection::run() {
     FrameTimer timer;
     int frameCount = 0;
 
-    if (seedTest > 0) {
-        int entryDoors = 0, withCab = 0, blocked = 0;
-        for (int i = 0; i < seedTest; i++) {
-            WorldConfig cfg;
-            cfg.seed = hashCombine(0xEC4055EED5ULL, (u64)(i + 1) * 2654435761ULL);
-            echoPreview.generate(cfg, props);
-            Campaign probe;
-            probe.init(&echoPreview, cfg.seed);
-
-            const std::vector<Door>& doors = echoPreview.doors();
-            for (size_t d = 0; d < doors.size(); d++) {
-                const Door& door = doors[d];
-                if (door.removed || door.kind != DOOR_ELEVATOR || door.roomA == door.roomB) continue;
-                entryDoors++;
-                int cabId = echoPreview.cabForDoor((int)d);
-                if (cabId < 0) continue;
-                withCab++;
-                const ElevatorCab& cab = echoPreview.cabs()[(size_t)cabId];
-                bool facesOpening = door.center.z < cab.doorCenter.z + 0.05f &&
-                                    std::fabs(door.center.x - cab.doorCenter.x) < cab.width * 0.5f;
-                if (!facesOpening) blocked++;
-            }
-        }
-        LOG_INFO("SeedTest: %d Aufzugtueren, %d mit Kabine, %d davon vor einer Wand (jetzt Teleport)",
-                 entryDoors, withCab, blocked);
-        return;
-    }
-
     if (testCard >= 0) {
         returnToShell();
         selected = clampi(testCard, 0, 1);
@@ -584,6 +491,18 @@ void Collection::run() {
         blendToAetheria = selected == 1 ? 1.0f : 0.0f;
         fade = 0.0f;
         fadeTarget = 0.0f;
+    }
+
+    if (testPlay == 9) {
+        enterAetheria();
+        testResult = aetheriaGame->selfTest();
+        return;
+    }
+
+    if (testPlay == 8) {
+        echoGame->init(window, &renderer, &ui, &audio, forcedPresetValue, true);
+        testResult = echoGame->selbsttest();
+        return;
     }
 
     if (testPlay >= 0) {
@@ -596,8 +515,9 @@ void Collection::run() {
                 if (testMapOpen) aetheriaGame->setMapOpen(true);
             }
         } else {
+            echoGame->init(window, &renderer, &ui, &audio, forcedPresetValue, testFrames > 0 || !testOrt.empty());
             enterEcho();
-            if (echoGame && testAutoRun) echoGame->beginTestRun(20260727ULL);
+            if (!testOrt.empty()) echoGame->stelle(testOrt);
         }
     }
 

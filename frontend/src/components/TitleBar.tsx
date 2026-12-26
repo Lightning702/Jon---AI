@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import PremiumAbzeichen from "./PremiumAbzeichen";
 
 declare global {
@@ -10,7 +9,6 @@ declare global {
       hide?: () => void;
       showPet?: () => Promise<void>;
       installUpdate?: (path: string) => Promise<{ ok: boolean; error?: string }>;
-      moveBy?: (dx: number, dy: number) => void;
       token?: string;
       getToken?: () => Promise<string>;
       onToken?: (cb: (value: string) => void) => void;
@@ -22,30 +20,6 @@ declare global {
 
 export default function TitleBar() {
   const api = window.jon;
-  const dragging = useRef(false);
-  const last = useRef({ x: 0, y: 0 });
-
-  const onMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest(".no-drag")) return;
-    if (!api?.moveBy) return;
-    dragging.current = true;
-    last.current = { x: e.screenX, y: e.screenY };
-    const onMove = (ev: MouseEvent) => {
-      if (!dragging.current) return;
-      const dx = ev.screenX - last.current.x;
-      const dy = ev.screenY - last.current.y;
-      last.current = { x: ev.screenX, y: ev.screenY };
-      if (dx || dy) api.moveBy?.(dx, dy);
-    };
-    const onUp = () => {
-      dragging.current = false;
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
 
   const onDoubleClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest(".no-drag")) return;
@@ -54,9 +28,8 @@ export default function TitleBar() {
 
   return (
     <div
-      onMouseDown={onMouseDown}
       onDoubleClick={onDoubleClick}
-      className="flex items-center justify-between h-10 px-4 select-none"
+      className="drag flex items-center justify-between h-10 px-4 select-none"
     >
       <div className="flex items-center gap-2">
         <div className="w-3 h-3 rounded-full bg-gold shadow-gold" />

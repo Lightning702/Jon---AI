@@ -8,6 +8,9 @@ struct Glyph {
     float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     float advance = 0.6f;
     float width = 0.6f;
+    float height = 1.0f;
+    float xOffset = 0.0f;
+    float yOffset = 0.0f;
     bool empty = true;
 };
 
@@ -16,6 +19,7 @@ public:
     void build(int cellSize);
     void destroy();
 
+    static std::string decode(const std::string& utf8);
     const Glyph& glyph(char c) const;
     GLuint texture() const { return atlas ? atlas->id() : 0; }
     float measure(const std::string& text, float size, float tracking = 0.0f) const;
@@ -24,7 +28,7 @@ public:
 
 private:
     Ref<Texture> atlas;
-    Glyph glyphs[128];
+    Glyph glyphs[256];
     int cell = 32;
 };
 

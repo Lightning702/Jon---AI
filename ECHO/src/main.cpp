@@ -41,12 +41,12 @@ static int runNetTest(const std::string& address, const std::string& code) {
     }
 
     echo::CoopSession session;
-    session.init("echo", nullptr);
+    session.init("aetheria", nullptr);
 
     int closedPort = port > 40000 ? port - 1 : port + 9000;
     int first = netTestAttempt(session, host, closedPort, code, "Fehlversuch");
     if (first == 0) {
-        LOG_ERROR("NetTest: Port %d haette geschlossen sein sollen", closedPort);
+        LOG_ERROR("NetTest: Port %d hätte geschlossen sein sollen", closedPort);
         session.shutdown();
         echo::logShutdown();
         return 5;
@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     int testPlay = -1;
     bool testMapOpen = false;
     bool testAutoRun = false;
-    int seedTest = 0;
+    std::string testOrt;
     std::string shotPath;
 
     for (int i = 1; i < argc; i++) {
@@ -92,8 +92,10 @@ int main(int argc, char** argv) {
         else if (a == "-card" && i + 1 < argc) testCard = std::atoi(argv[++i]);
         else if (a == "-play" && i + 1 < argc) testPlay = std::atoi(argv[++i]);
         else if (a == "-map") testMapOpen = true;
+        else if (a == "-pruefen") testPlay = 9;
         else if (a == "-run") testAutoRun = true;
-        else if (a == "-seeds" && i + 1 < argc) seedTest = std::atoi(argv[++i]);
+        else if (a == "-klinik") testPlay = 8;
+        else if (a == "-ort" && i + 1 < argc) testOrt = argv[++i];
     }
 
     if (!showConsole) {
@@ -114,7 +116,7 @@ int main(int argc, char** argv) {
 
     echo::Window window;
     if (!window.create(desc)) {
-        MessageBoxA(nullptr, "Fenster konnte nicht erstellt werden.\nOpenGL 3.3 wird benoetigt.", "FelWorks", MB_ICONERROR);
+        MessageBoxA(nullptr, "Fenster konnte nicht erstellt werden.\nOpenGL 3.3 wird benötigt.", "FelWorks", MB_ICONERROR);
         return 1;
     }
 
@@ -129,12 +131,13 @@ int main(int argc, char** argv) {
     collection.setTestPlay(testPlay);
     collection.setTestMapOpen(testMapOpen);
     collection.setTestAutoRun(testAutoRun);
-    collection.setSeedTest(seedTest);
+    collection.setTestOrt(testOrt);
     collection.run();
+    int testResult = collection.result();
     collection.shutdown();
     window.destroy();
 
     LOG_INFO("Shutdown complete");
     echo::logShutdown();
-    return 0;
+    return testResult;
 }

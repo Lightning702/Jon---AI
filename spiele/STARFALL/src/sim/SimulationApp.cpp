@@ -5,7 +5,9 @@
 #include "../engine/platform/FileSystem.hpp"
 #include "../engine/render/SkyCommon.hpp"
 
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace sf {
@@ -23,6 +25,7 @@ void main() {
 )GLSL";
 
 constexpr u32 kControlCount = 8;
+constexpr f64 kTimeScale = 15.0;
 
 std::string formatMass(f64 massSolar) {
     char buffer[96];
@@ -111,6 +114,21 @@ Status SimulationApp::initialize(const SimulationOptions& options) {
     applyPreset(options.presetIndex);
     if (options.startRadius > 0.0) observer.setRadius(options.startRadius);
 
+    timeFrozen = options.startFrozen;
+    cinematicColors = !options.strictPhysics;
+    flowTime = options.startTime;
+    if (options.starAge > 0.0) {
+        star.launch(observer.positionInRadii(), 1.0);
+        for (f64 passed = 0.0; passed < options.starAge; passed += 1.0) star.update(1.0, model.derived().horizonRadii);
+    }
+    if (options.frameLimit == 0) {
+        const char* local = std::getenv("LOCALAPPDATA");
+        if (local) {
+            const std::string folder = FileSystem::joinPath(FileSystem::joinPath(local, "FelWorks"), "STARFALL");
+            FileSystem::createDirectories(folder);
+            research.load(FileSystem::joinPath(folder, "forschung.txt"));
+        }
+    }
     frameClock.reset();
     logInfo("sim", "Simulation bereit: %s", model.parameters().name.c_str());
     return statusOk();
@@ -190,6 +208,7 @@ void SimulationApp::handleInput(f64 stepSeconds) {
 
     const f64 direction = static_cast<f64>(input.keyDown(Key::Right) ? 1 : 0) -
                           static_cast<f64>(input.keyDown(Key::Left) ? 1 : 0);
+    if (std::fabs(direction) > 0.0 || input.keyPressed(Key::Down) || input.keyPressed(Key::Up)) controlsVisible = true;
     if (std::fabs(direction) > 0.0) {
         BlackHoleParameters& parameters = model.mutableParameters();
         const f64 rate = stepSeconds * (input.keyDown(Key::LeftShift) ? 4.0 : 1.0);
@@ -208,10 +227,122 @@ void SimulationApp::handleInput(f64 stepSeconds) {
 
     if (input.keyPressed(Key::R)) applyPreset(activePreset);
     if (input.keyPressed(Key::P)) {
-        const std::string path = FileSystem::joinPath(FileSystem::executableDirectory(), "aufnahme.ppm");
-        captureScreenshot(path);
-        setNotice("BILD GESPEICHERT: " + path, 4.0);
+        photoRequested = true;
     }
+    if (input.keyPressed(Key::Space)) {
+        timeFrozen = !timeFrozen;
+        blackHolePass.resetAccumulation();
+        setNotice(timeFrozen ? "ZEIT ANGEHALTEN - das Bild wird jetzt gestochen scharf" : "ZEIT LAEUFT", 3.0);
+    }
+    if (input.keyPressed(Key::G)) {
+        cinematicColors = !cinematicColors;
+        blackHolePass.resetAccumulation();
+        setNotice(cinematicColors ? "FILMFARBEN: Helligkeit und Farben fuer das Auge angepasst"
+                                  : "STRENGE PHYSIK: volles Doppler-Beaming, echte Farbtemperatur", 4.0);
+    }
+    if (input.keyPressed(Key::T)) throwStar();
+    if (input.keyPressed(Key::H)) researchVisible = !researchVisible;
+}
+
+void SimulationApp::throwStar() {
+    star.launch(observer.positionInRadii(), 1.0);
+    setNotice("EIN STERN STUERZT HINEIN - sieh zu, wie ihn die Gezeiten zerreissen", 5.0);
+}
+
+void SimulationApp::updateResearch(f64 stepSeconds) {
+    const BlackHoleParameters& parameters = model.parameters();
+    const DVec3 position = observer.positionInRadii();
+    const f64 distance = maxValue(length(position), 1.0e-6);
+    ResearchState state;
+    state.radiusRadii = distance;
+    state.inclinationDegrees = std::acos(clampValue(position.y / distance, -1.0, 1.0)) * 180.0 / kPiDouble;
+    state.timeDilation = BlackHoleModel::gravitationalTimeDilation(distance);
+    state.spin = parameters.spin;
+    state.massSolar = parameters.massSolar;
+    state.jetStrength = parameters.jetStrength;
+    state.starTorn = star.torn();
+    state.starSwallowed = star.swallowedCount();
+    state.starStretch = star.active() ? star.stretch() : 0.0;
+    state.presetIndex = activePreset;
+    state.photographed = photographed;
+    const i32 found = research.examine(state, stepSeconds);
+    if (found < 0) return;
+    insightIndex = found;
+    insightTimer = 11.0;
+}
+
+void SimulationApp::drawResearchPanel() {
+    const UIStyle& style = userInterface.style();
+    const std::vector<ResearchGoal>& goals = Research::goals();
+    const f32 panelX = 24.0f;
+    const f32 panelY = controlsVisible ? 360.0f : 100.0f;
+    const f32 panelWidth = 372.0f;
+    u32 open[3];
+    u32 openCount = 0;
+    for (u32 index = 0; index < goals.size() && openCount < 3; ++index) {
+        if (!research.solved(index)) open[openCount++] = index;
+    }
+    const f32 panelHeight = 78.0f + static_cast<f32>(openCount) * 50.0f;
+    userInterface.drawHologramPanel(panelX, panelY, panelWidth, panelHeight, style,
+                                    0.5f + 0.5f * std::sin(static_cast<f32>(elapsedSeconds) * 1.2f));
+    char title[64];
+    std::snprintf(title, sizeof(title), "FORSCHUNG %u/%u", research.solvedCount(), static_cast<u32>(goals.size()));
+    userInterface.drawText(title, panelX + 14.0f, panelY + 14.0f, 1.6f, style.accent);
+    userInterface.drawText(research.rank(), panelX + panelWidth - 14.0f, panelY + 17.0f, 1.2f, style.voidGold,
+                           TextAlign::Right);
+    userInterface.drawProgressBar(panelX + 14.0f, panelY + 40.0f, panelWidth - 28.0f, 5.0f,
+                                  static_cast<f32>(research.solvedCount()) / static_cast<f32>(goals.size()),
+                                  style.accent, style.accentDim);
+    f32 rowY = panelY + 58.0f;
+    if (openCount == 0) {
+        userInterface.drawText("Alle Raetsel geloest. Das Loch gehoert dir.", panelX + 14.0f, rowY, 1.2f, style.text);
+        return;
+    }
+    for (u32 slot = 0; slot < openCount; ++slot) {
+        const ResearchGoal& goal = goals[open[slot]];
+        userInterface.drawText(goal.title, panelX + 14.0f, rowY, 1.35f, slot == 0 ? style.text : style.textDim);
+        std::string line = goal.task;
+        std::string rest;
+        if (userInterface.textWidth(line, 1.1f) > panelWidth - 28.0f) {
+            usize cut = line.size();
+            while (cut > 0 && userInterface.textWidth(line.substr(0, cut), 1.1f) > panelWidth - 28.0f) {
+                cut = line.rfind(' ', cut - 1);
+                if (cut == std::string::npos) cut = 0;
+            }
+            rest = line.substr(cut + 1);
+            line = line.substr(0, cut);
+        }
+        userInterface.drawText(line, panelX + 14.0f, rowY + 17.0f, 1.1f, style.textDim);
+        if (!rest.empty()) userInterface.drawText(rest, panelX + 14.0f, rowY + 30.0f, 1.1f, style.textDim);
+        rowY += 50.0f;
+    }
+}
+
+void SimulationApp::drawInsight() {
+    if (insightTimer <= 0.0 || insightIndex < 0) return;
+    const UIStyle& style = userInterface.style();
+    const ResearchGoal& goal = Research::goals()[static_cast<usize>(insightIndex)];
+    const f32 center = static_cast<f32>(window.width()) * 0.5f;
+    const f32 panelWidth = maxValue(userInterface.textWidth(goal.insight, 1.3f) + 56.0f, 420.0f);
+    const f32 fade = static_cast<f32>(clampValue(insightTimer, 0.0, 1.0));
+    userInterface.drawHologramPanel(center - panelWidth * 0.5f, 92.0f, panelWidth, 86.0f, style, fade);
+    userInterface.drawText(std::string("ENTDECKT: ") + goal.title, center, 108.0f, 2.0f, style.voidGold, TextAlign::Center);
+    userInterface.drawText(goal.insight, center, 144.0f, 1.3f, style.text, TextAlign::Center);
+}
+
+void SimulationApp::takePhoto() {
+    const char* home = std::getenv("USERPROFILE");
+    const std::string folder = home ? FileSystem::joinPath(FileSystem::joinPath(home, "Pictures"), "STARFALL")
+                                    : FileSystem::executableDirectory();
+    FileSystem::createDirectories(folder);
+    u32 number = 1;
+    std::string path;
+    do {
+        path = FileSystem::joinPath(folder, "schwarzloch-" + std::to_string(number++) + ".bmp");
+    } while (FileSystem::exists(path) && number < 10000);
+    captureScreenshot(path);
+    photographed = photographed || timeFrozen;
+    setNotice("BILD GESPEICHERT: " + path, 5.0);
 }
 
 bool SimulationApp::sceneChanged() {
@@ -276,7 +407,7 @@ void SimulationApp::renderFrame() {
     starfield.galaxyIntensity = 1.0f;
     starfield.starIntensity = 1.25f;
     starfield.exposureScale = 2.4f;
-    starfieldPass.render(camera, starfield);
+    if (!blackHolePass.ready()) starfieldPass.render(camera, starfield);
 
     BlackHoleRenderParameters blackHole;
     blackHole.centerWorldPosition = DVec3::zero();
@@ -286,13 +417,31 @@ void SimulationApp::renderFrame() {
     blackHole.diskOuterRadius = static_cast<f32>(parameters.diskOuterRadii);
     blackHole.diskInnerTemperatureKelvin = static_cast<f32>(parameters.diskInnerTemperatureKelvin);
     blackHole.diskThickness = static_cast<f32>(parameters.diskThickness);
-    blackHole.diskBrightness = 26.0f;
+    blackHole.diskBrightness = 30.0f;
+    blackHole.skyBrightness = 2.2f;
     blackHole.jetStrength = static_cast<f32>(parameters.jetStrength);
     blackHole.accretionRate = static_cast<f32>(parameters.accretionRate);
-    blackHole.elapsedSeconds = static_cast<f32>(converging ? frozenSeconds : elapsedSeconds);
+    blackHole.elapsedSeconds = static_cast<f32>(std::fmod(flowTime, 74.0 * 4096.0));
     blackHole.accumulationResolutionScale = maxValue(settings.blackHoleResolutionScale, 1.0f);
     blackHole.accumulationLimit = settings.preset == QualityPreset::Sparmodus ? 96u : 192u;
     blackHole.accumulate = converging;
+    blackHole.flowing = converging && !timeFrozen;
+    blackHole.cinematicColors = cinematicColors;
+    blackHole.flare = static_cast<f32>(star.flare());
+    blackHole.gasSamples = settings.gasSamples;
+    if (star.active()) {
+        const DVec3 middle = star.center();
+        blackHole.starShell = Vec4(middle.toFloat(), static_cast<f32>(star.boundingRadius()));
+        u32 count = 0;
+        for (const StarParcel& parcel : star.parcels()) {
+            if (parcel.swallowed || parcel.light < 0.01) continue;
+            blackHole.starParcels[count] = Vec4(parcel.position.toFloat(), static_cast<f32>(parcel.radius));
+            blackHole.starTemperatures[count] = static_cast<f32>(parcel.temperature);
+            blackHole.starBrightness[count] = static_cast<f32>(parcel.light);
+            ++count;
+        }
+        blackHole.starCount = count;
+    }
     blackHole.resolutionScale = settings.blackHoleResolutionScale;
     blackHole.maximumSteps = settings.blackHoleMaximumSteps;
     blackHole.stepFraction = settings.blackHoleStepFraction;
@@ -314,7 +463,7 @@ void SimulationApp::renderFrame() {
     PostProcessParameters post;
     post.exposure = static_cast<f32>(clampValue(0.10 + readout.radiusRadii / 2200.0, 0.055, 0.34));
     post.elapsedSeconds = static_cast<f32>(elapsedSeconds);
-    post.bloomStrength = 0.075f;
+    post.bloomStrength = 0.085f;
     post.bloomLevels = settings.bloomEnabled ? settings.bloomLevels : 0;
     post.filmGrain = settings.filmGrain;
     post.chromaticAberration = settings.chromaticAberration;
@@ -325,9 +474,6 @@ void SimulationApp::renderFrame() {
     if (interfaceVisible) drawInterface();
     userInterface.endFrame();
 
-    window.present();
-    ++renderedFrames;
-
     if (!launch.screenshotPath.empty() && !screenshotTaken) {
         const bool converged = converging && blackHolePass.converged();
         const bool outOfFrames = launch.frameLimit > 0 && renderedFrames + 1 >= launch.frameLimit;
@@ -336,6 +482,13 @@ void SimulationApp::renderFrame() {
             screenshotTaken = true;
         }
     }
+    if (photoRequested) {
+        photoRequested = false;
+        takePhoto();
+    }
+
+    window.present();
+    ++renderedFrames;
 }
 
 void SimulationApp::drawInterface() {
@@ -349,30 +502,36 @@ void SimulationApp::drawInterface() {
     char corner[160];
     std::snprintf(corner, sizeof(corner), "%.0f fps  %s%s", quality.smoothedFramesPerSecond(),
                   QualitySettings::presetName(quality.preset()), quality.automatic() ? "  AUTO" : "");
-    userInterface.drawText(corner, width - 24.0f, 24.0f, 1.3f, style.textDim, TextAlign::Right);
+    if (controlsVisible) userInterface.drawText(corner, width - 24.0f, 24.0f, 1.3f, style.textDim, TextAlign::Right);
     userInterface.drawText(ObserverController::modeName(observer.currentMode()), width - 24.0f, 44.0f, 1.4f,
                            style.accent, TextAlign::Right);
 
     if (converging) {
         char sharpen[96];
-        if (blackHolePass.converged()) {
+        if (!timeFrozen) {
+            std::snprintf(sharpen, sizeof(sharpen), "LIVE");
+        } else if (blackHolePass.converged()) {
             std::snprintf(sharpen, sizeof(sharpen), "SCHARF  %u BILDER", blackHolePass.accumulatedSamples());
         } else {
             std::snprintf(sharpen, sizeof(sharpen), "SCHAERFT NACH  %u", blackHolePass.accumulatedSamples());
         }
         userInterface.drawText(sharpen, width - 24.0f, 64.0f, 1.2f,
                                blackHolePass.converged() ? style.accent : style.textDim, TextAlign::Right);
-        if (!blackHolePass.converged()) {
+        if (timeFrozen && !blackHolePass.converged()) {
             userInterface.drawProgressBar(width - 148.0f, 80.0f, 124.0f, 5.0f, blackHolePass.convergenceFraction(),
                                           style.accentDim, style.accentDim);
         }
     }
 
-    drawPhysicsPanel();
-    drawScalePanel();
-    if (controlsVisible) drawControlPanel();
+    if (controlsVisible) drawPhysicsPanel();
+    if (researchVisible) drawResearchPanel();
+    drawInsight();
+    if (controlsVisible) {
+        drawScalePanel();
+        drawControlPanel();
+    }
 
-    userInterface.drawText("1-6 OBJEKT  V ANSICHT  PFEILE REGLER  C REGLER AUS  TAB HUD  P BILD  F5/F6 GRAFIK  ESC ENDE",
+    userInterface.drawText("T STERN HINEINWERFEN  LEERTASTE ZEIT ANHALTEN  G FARBEN  V ANSICHT  1-6 OBJEKT  C WERTE UND REGLER  H FORSCHUNG  TAB ANZEIGE  P BILD  F5/F6 GRAFIK",
                            24.0f, static_cast<f32>(window.height()) - 26.0f, 1.2f, style.textDim);
 
     if (noticeTimer > 0.0 && !noticeText.empty()) {
@@ -529,18 +688,41 @@ void SimulationApp::captureScreenshot(const std::string& path) {
     glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGB, GL_UNSIGNED_BYTE,
                  pixels.data());
 
-    const std::string header = "P6\n" + std::to_string(width) + " " + std::to_string(height) + "\n255\n";
-    std::vector<u8> flipped(pixels.size());
-    for (u32 row = 0; row < height; ++row) {
-        const usize sourceOffset = static_cast<usize>(height - 1 - row) * width * 3;
-        const usize targetOffset = static_cast<usize>(row) * width * 3;
-        for (usize index = 0; index < static_cast<usize>(width) * 3; ++index) {
-            flipped[targetOffset + index] = pixels[sourceOffset + index];
+    std::vector<u8> file;
+    if (FileSystem::extension(path).find("bmp") != std::string::npos) {
+        const u32 stride = (width * 3 + 3) & ~3u;
+        const u32 imageSize = stride * height;
+        file.assign(54 + static_cast<usize>(imageSize), 0);
+        const auto put = [&file](usize offset, u32 value, u32 bytes) {
+            for (u32 index = 0; index < bytes; ++index) file[offset + index] = static_cast<u8>(value >> (8 * index));
+        };
+        file[0] = 'B';
+        file[1] = 'M';
+        put(2, 54 + imageSize, 4);
+        put(10, 54, 4);
+        put(14, 40, 4);
+        put(18, width, 4);
+        put(22, height, 4);
+        put(26, 1, 2);
+        put(28, 24, 2);
+        put(34, imageSize, 4);
+        for (u32 row = 0; row < height; ++row) {
+            for (u32 column = 0; column < width; ++column) {
+                const usize from = (static_cast<usize>(row) * width + column) * 3;
+                const usize to = 54 + static_cast<usize>(row) * stride + column * 3;
+                file[to] = pixels[from + 2];
+                file[to + 1] = pixels[from + 1];
+                file[to + 2] = pixels[from];
+            }
+        }
+    } else {
+        const std::string header = "P6\n" + std::to_string(width) + " " + std::to_string(height) + "\n255\n";
+        file.assign(header.begin(), header.end());
+        for (u32 row = 0; row < height; ++row) {
+            const u8* start = pixels.data() + static_cast<usize>(height - 1 - row) * width * 3;
+            file.insert(file.end(), start, start + static_cast<usize>(width) * 3);
         }
     }
-
-    std::vector<u8> file(header.begin(), header.end());
-    file.insert(file.end(), flipped.begin(), flipped.end());
     FileSystem::writeBinary(path, file.data(), file.size());
     logInfo("sim", "Bild gespeichert: %s", path.c_str());
 }
@@ -553,6 +735,12 @@ void SimulationApp::run() {
         const f64 delta = frameClock.deltaSeconds();
         elapsedSeconds += delta;
         noticeTimer = maxValue(noticeTimer - delta, 0.0);
+        insightTimer = maxValue(insightTimer - delta, 0.0);
+        if (!timeFrozen) {
+            const f64 advance = launch.fixedStep > 0.0 ? launch.fixedStep : minValue(delta, 0.1) * kTimeScale;
+            flowTime += advance;
+            star.update(advance, model.derived().horizonRadii);
+        }
 
         const QualityPreset previousPreset = quality.preset();
         const f32 previousScale = quality.settings().sceneResolutionScale;
@@ -564,6 +752,7 @@ void SimulationApp::run() {
 
         handleInput(delta);
         observer.update(window.input(), delta, true);
+        updateResearch(delta);
 
         if (sceneChanged()) {
             blackHolePass.resetAccumulation();
@@ -573,7 +762,6 @@ void SimulationApp::run() {
             stillSeconds += delta;
             if (!converging && stillSeconds > 0.30) {
                 converging = true;
-                frozenSeconds = elapsedSeconds;
                 blackHolePass.resetAccumulation();
             }
         }

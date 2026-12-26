@@ -6,6 +6,8 @@
 
 **Ein Assistent, der nicht nur redet, sondern deinen PC wirklich bedient.**
 
+**Neu in 4.66.9:** STURMKRONE, ein neues Battle Royale mit Bauen und Bearbeiten: Fenster, Türen, Bodenlöcher und Wendeltreppen, dazu die Kronenjagd, 1 gegen 1, Fahrzeuge und eigene Outfits. ECHO ist ein ganz neues Horrorspiel in einer verlassenen Klinik, die Blockwelt, STARFALL, AETHERIA und der Katzenhof sind grundlegend überarbeitet.
+
 **Neu in 4.66.8:** Ollama-Modelle direkt vom USB-Stick: In den Einstellungen unter Ollama das Laufwerk wählen, zum Beispiel D:\, und Jon zeigt alle Modelle darauf – ohne sie auf den PC zu kopieren, auch einzelne .gguf-Dateien. Dazu sieben neue Bild-KIs im Studio (ComfyUI, AI Horde, Hugging Face, Black Forest Labs, xAI Grok, Ideogram, Recraft, DeepInfra) und ein Unzensiert-Schalter, der für die ganze App samt Terminal gilt.
 
 **Neu in 4.66.4:** Telegram hängt nicht mehr: Antwortet ein Modell gar nicht, nimmt Jon nach spätestens 30 Sekunden ein anderes, statt bis zu fünf Minuten zu warten. „Wie spät ist es in Tokio?“ beantwortet er sofort, und ein hängendes Bildmodell in den Einstellungen bremst das Ansehen von Bildern nicht mehr aus.
@@ -20,7 +22,7 @@
 
 **Jon aktualisieren, ohne etwas zu verlieren:** Doppelklick auf `jon-aktualisieren.bat` im Jon-Ordner. Deine eigenen Dateien und Änderungen bleiben erhalten; ändert die neue Version eine Datei, die du selbst bearbeitet hast, bricht das Update ab, ohne etwas anzufassen.
 
-[![Version](https://img.shields.io/badge/Version-4.66.8-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-4.66.9-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&labelColor=0b0b0f&logo=windows&logoColor=white)](https://getjon.info)
 [![Lizenz](https://img.shields.io/badge/Lizenz-MIT-8fd05a?style=for-the-badge&labelColor=0b0b0f)](LICENSE)
 [![Herausgeber](https://img.shields.io/badge/Herausgeber-FelWorks-f5d67b?style=for-the-badge&labelColor=0b0b0f)](https://getjon.info)
@@ -54,16 +56,22 @@ wie das geht. Er hat auch bisschen geholfen.)
 
 ---
 
-## Fünf Spiele. Zwei Spieler. Ein Freundschaftscode.
+## Spiele, die in Jon stecken
 
-Die **FelWorks Game Collection** steckt direkt in Jon — und seit v3.34 spielt ihr alles
-zu zweit über einen 6-stelligen Code.
+Die **FelWorks Game Collection** gehört zu Jon. AETHERIA und die Blockwelt spielt ihr zu zweit über
+einen 6-stelligen Code, STURMKRONE gegen Bots oder Spieler im selben Netz.
 
 <table>
 <tr>
+<td colspan="2" align="center">
+<img src="website/spiele/sturmkrone.jpg" alt="STURMKRONE — Battle Royale mit Bauen" width="100%">
+<br><b>STURMKRONE</b><br><sub>Battle Royale mit Bauen und Bearbeiten · Kronenjagd · 1 gegen 1</sub>
+</td>
+</tr>
+<tr>
 <td width="50%" align="center">
 <img src="website/spiele/echo.jpg" alt="ECHO — Psychological Horror" width="100%">
-<br><b>ECHO</b><br><sub>Psychological Horror · 4 Etagen · 464 Räume · fünf Enden</sub>
+<br><b>ECHO</b><br><sub>Horror in der Klinik St. Elias · blinde Verfolgerin · zwei Enden</sub>
 </td>
 <td width="50%" align="center">
 <img src="website/spiele/aetheria.jpg" alt="AETHERIA — Open-World-RPG" width="100%">
@@ -293,8 +301,9 @@ Jon, wenn Jon läuft, und funktioniert mit FelWorks auch ohne API-Schlüssel. Me
   sein Haustier sind frei anpassbar (Pinsel-Knopf); im hellen Modus wird auch er weiß, im
   Cozy-Modus rosa. Er hat — wie der große Jon — seine eigene Persönlichkeit und
   Familiengeschichte. Ein-/Ausblenden mit `Strg+Alt+K`
-- **Spiele (FelWorks Game Collection)** — **ECHO** (First-Person-Psychological-Horror,
-  4 Etagen, 464 Räume, fünf Enden), **AETHERIA** (Fantasy-Open-World-RPG mit Dörfern,
+- **Spiele (FelWorks Game Collection)** — **STURMKRONE** (Battle Royale mit Bauen,
+  Bearbeiten und Kronenjagd), **ECHO** (Horror aus der Ich-Sicht:
+  vom Parkdeck hinunter in eine verlassene Klinik, zwei Enden), **AETHERIA** (Fantasy-Open-World-RPG mit Dörfern,
   Aufträgen und Weltkarte), **STARFALL** (Echtzeit-Simulation eines rotierenden Schwarzen
   Lochs), die **Harmonischen Inseln** (ruhiges Aufbauspiel auf einem schwebenden Archipel)
   und die **Blockwelt** (Voxel-Sandbox ohne Weltrand, in der Mini Jon für dich baut) stecken direkt in
@@ -1128,7 +1137,7 @@ Jon bringt die **FelWorks Game Collection** mit (Werkzeuge → Spiele): **ECHO**
 (Psychological Horror), **AETHERIA** (Open-World-RPG), **STARFALL** (Schwarzloch-Simulation),
 die **Harmonischen Inseln** (cozy Aufbauspiel) und die **Blockwelt** (Voxel-Sandbox mit
 endloser Welt).
-Seit v3.33.0 haben ECHO, AETHERIA und die Blockwelt einen echten Online-Koop über einen
+AETHERIA und die Blockwelt haben einen echten Online-Koop über einen
 Freundschaftscode.
 
 ### So spielt ihr zusammen
@@ -1152,7 +1161,7 @@ ist. Es braucht keinen extra Dienst.
 | Was | Wo |
 | --- | --- |
 | Blockwelt (Browser) | WebSocket auf Port **8760** (`/api/mp/ws`), im Netzwerk erreichbar |
-| ECHO & AETHERIA | TCP auf Port **8759**, im Netzwerk erreichbar |
+| AETHERIA | TCP auf Port **8759**, im Netzwerk erreichbar |
 | Lobby im Netzwerk finden | UDP **8761** (Broadcast-Suche nach Freundschaftscodes) |
 | Blockwelt für Gäste ohne Jon | `http://<adresse>:8760/blockwelt` |
 | Lobby-Status ansehen | `GET /api/mp/status`, `GET /api/mp/lobby/<CODE>` |
@@ -1167,15 +1176,15 @@ nur auf deinem Rechner. `JON_LAN` brauchst du dafür **nicht**.
 
 - **Heimnetz**: nur den Code weitergeben. Kennt das Jon des Gastes den Code nicht, sucht
   es den Gastgeber im Netzwerk und schickt den Spieler mit einer `redirect`-Antwort
-  direkt dorthin — im Browser wie in ECHO und AETHERIA.
+  direkt dorthin — im Browser wie in AETHERIA.
 - **Windows-Firewall**: blockt sie die Koop-Ports, steht in der Lobby ein Hinweis mit
   dem Knopf **Netzwerk freigeben** (`POST /api/mp/firewall`). Der legt nach einer
   Windows-Rückfrage die zwei Regeln „Jon Koop" an — nur für diese drei Ports.
-- **Übers Internet**: Portfreigabe für 8760 (Browser) und 8759 (ECHO/AETHERIA) auf dem
+- **Übers Internet**: Portfreigabe für 8760 (Browser) und 8759 (AETHERIA) auf dem
   Rechner des Gastgebers — oder ein öffentlich erreichbarer Jon-Server, dann reicht der
   Code allein.
 - Im Beitreten-Feld sind beide Formen erlaubt: `AB39KD` und `AB39KD@meinserver.de:8760`
-  (in ECHO/AETHERIA `AB39KD@meinserver.de:8759`).
+  (in AETHERIA `AB39KD@meinserver.de:8759`).
 - Die Einladung nennt die **echte LAN-Adresse**: Jon liest die Netzwerkkarten über
   `GetAdaptersAddresses` aus und sortiert VPN-, Hyper-V-, VirtualBox- und WSL-Adapter
   nach hinten, statt einfach die erste Adresse des Rechnernamens zu nehmen.
@@ -1192,14 +1201,13 @@ nur auf deinem Rechner. `JON_LAN` brauchst du dafür **nicht**.
 - **Heartbeat, Ping, Paketverlust, automatischer Reconnect** — die Sitzung bleibt 150 s
   reserviert und wird auf Platte gesichert, übersteht also auch einen Backend-Neustart.
 
-### Neu in ECHO
+### Das neue ECHO
 
-- **Jumpscares mit eigenen Modellen**: In jedem Flur wartet genau ein Schreck — sechs
-  Varianten (aus der Tiefe rennend, im Rücken, aus der Seitentür, von der Decke, über
-  den Boden kriechend, an der Wandkante lauernd), vier Kreatur-Archetypen, dazu Licht
-  aus, Taschenlampen-Ausfall, Kamerawackler und fünf neue, laute Klänge.
-- **`H` blendet den direkten Weg ein** — Markerkette durch die Türen zum Kampagnenziel,
-  sonst zum nächsten Aufzug oder Treppenhaus, mit Restdistanz. Nochmal `H` schließt ihn.
+- **Ganz neues Spiel**: Du parkst oben auf der Klinik St. Elias und musst hinunter in den Keller.
+  Der Startbildschirm zeigt das ganze Krankenhaus.
+- **Schwester Hanna ist blind und hört dich**: Schleichen, verstecken, nicht rennen. Die
+  Verbundenen bewegen sich nur, wenn du wegsiehst. Dazu 22 Schreckmomente und zwei Enden.
+- ECHO ist für eine Person, Koop gibt es in AETHERIA und der Blockwelt.
 - Diagnose für den Koop: `ECHO/bin/ECHO.exe -nettest 127.0.0.1:8759` schreibt das
   Ergebnis nach `ECHO/echo.log`.
 

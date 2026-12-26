@@ -62,6 +62,7 @@ public:
     int completedCount() const { return completed; }
 
     void accept(int index);
+    void restore(int index, int state, int progress);
     bool complete(int index);
 
     bool reportGather(int floraType);

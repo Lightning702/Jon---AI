@@ -3,6 +3,10 @@
 #include <string>
 
 #include "spiel/Bloecke.hpp"
+#include "fw/Fenster.hpp"
+#include "spiel/Figuren.hpp"
+#include "spiel/Modelle.hpp"
+#include "spiel/Reise.hpp"
 #include "spiel/Welt.hpp"
 #include "fw/Werkzeug.hpp"
 
@@ -38,7 +42,7 @@ void bloeckePruefen() {
         kacheln.insert(blockart(static_cast<unsigned char>(i)).oben);
         kacheln.insert(blockart(static_cast<unsigned char>(i)).seite);
     }
-    pruefe(*kacheln.rbegin() < 20, "Alle Kacheln liegen im Atlas");
+    pruefe(*kacheln.rbegin() < 24, "Alle Kacheln liegen im Atlas");
 }
 
 void landschaftPruefen() {
@@ -76,7 +80,7 @@ void landschaftPruefen() {
         if (hoeheAn(x, z, 1337) != hoeheAn(x, z, 4242)) ++anders;
     }
     pruefe(anders > 40, "Andere Saat, andere Landschaft");
-    pruefe(std::string(bezirkText(2)) == "Wueste", "Bezirk 2 ist die Wueste");
+    pruefe(std::string(bezirkText(2)) == "Wüste", "Bezirk 2 ist die Wueste");
 }
 
 void weltPruefen() {
@@ -163,6 +167,116 @@ void speichernPruefen() {
     pruefe(zurueck.aenderungen() == 2, "Beide Aenderungen kommen zurueck");
 }
 
+void reisePruefen() {
+    for (unsigned saat : {1337u, 11u, 90210u}) {
+        Welt welt;
+        welt.beginnen(saat);
+        const Bauplan& plan = welt.plan();
+        bool frei = true;
+        bool weit = true;
+        bool hoehen = true;
+        for (int i = 0; i < SCHREINE; ++i) {
+            const Schrein& s = plan.schreine[static_cast<size_t>(i)];
+            fw::Vec3 k = s.kristall;
+            welt.umgebungPflegen(k, 1, 64, 0);
+            int x = static_cast<int>(std::floor(k.x));
+            int y = static_cast<int>(std::floor(k.y));
+            int z = static_cast<int>(std::floor(k.z));
+            if (istFest(welt.block(x, y, z)) || !istFest(welt.block(x, y - 1, z))) frei = false;
+            if (s.y + 24 >= HOEHE || s.y - 9 < 1) hoehen = false;
+            for (int j = 0; j < i; ++j) {
+                const Schrein& t = plan.schreine[static_cast<size_t>(j)];
+                if (std::abs(s.x - t.x) + std::abs(s.z - t.z) < 40) weit = false;
+            }
+        }
+        pruefe(frei, "Jeder Kristall schwebt frei ueber festem Boden");
+        pruefe(weit, "Die Schreine liegen auseinander");
+        pruefe(hoehen, "Alle Schreine passen in die Welt");
+    }
+
+    Welt welt;
+    welt.beginnen(1337);
+    const Bauplan& plan = welt.plan();
+    Reise reise;
+    reise.beginnen();
+    pruefe(reise.naechster(plan, plan.schreine[0].kristall) == 0, "Der naechste Schrein wird gefunden");
+    pruefe(!reise.flugErlaubt(plan, plan.schreine[1].kristall), "Am Schrein ist Fliegen gesperrt");
+    pruefe(reise.sprung() < 9.0f && !reise.sternstein(), "Am Anfang fehlen alle Gaben");
+    for (int i = 0; i < SCHREINE; ++i) {
+        const Schrein& s = plan.schreine[static_cast<size_t>(i)];
+        fw::Vec3 dort = s.kristall - fw::Vec3(0.0f, 0.9f, 0.0f);
+        welt.umgebungPflegen(dort, 1, 64, 0);
+        if (i == 3) {
+            Reisemeldung zu = reise.schritt(0.1f, plan, welt, dort);
+            pruefe(zu.art == Reiseereignis::Verschlossen, "Ohne Glas bleibt der Lichtschrein zu");
+            for (int sx : {-1, 1}) {
+                welt.setzeBlock(s.x + sx * 4, s.y + 3, s.z, GLAS);
+                welt.setzeBlock(s.x, s.y + 3, s.z + sx * 4, GLAS);
+            }
+        }
+        Reisemeldung m = reise.schritt(0.1f, plan, welt, dort);
+        pruefe(m.art == Reiseereignis::Kristall && m.nummer == i, "Der Kristall laesst sich nehmen");
+    }
+    pruefe(reise.gefundenZahl() == 5 && reise.sprung() > 10.0f && reise.sternstein(), "Alle Gaben sind da");
+    fw::Vec3 feuer(static_cast<float>(plan.feuerX) + 3.5f, static_cast<float>(plan.feuerY + 1), static_cast<float>(plan.feuerZ) + 0.5f);
+    int gebracht = 0;
+    int finale = 0;
+    for (int i = 0; i < 200; ++i) {
+        Reisemeldung m = reise.schritt(0.1f, plan, welt, feuer);
+        gebracht += m.art == Reiseereignis::Gebracht ? 1 : 0;
+        finale += m.art == Reiseereignis::Finale ? 1 : 0;
+    }
+    pruefe(gebracht == 5, "Fuenf Kristalle kommen auf die Sockel");
+    pruefe(finale == 1 && reise.fertig(), "Das Finale kommt genau einmal");
+    Reise zurueck;
+    zurueck.lesen(reise.sichern());
+    pruefe(zurueck.fertig() && zurueck.gebrachtZahl() == 5, "Der Reisestand ueberlebt das Speichern");
+    zurueck.lesen("saat 5\nb 1 2 3 4\n");
+    pruefe(zurueck.gefundenZahl() == 0, "Alte Spielstaende starten die Reise neu");
+}
+
+void springenPruefen() {
+    Welt welt;
+    welt.beginnen(1337);
+    const Bauplan& plan = welt.plan();
+    fw::Vec3 dort(static_cast<float>(plan.feuerX) + 3.5f, static_cast<float>(plan.feuerY) + 1.05f, static_cast<float>(plan.feuerZ) + 0.5f);
+    welt.umgebungPflegen(dort, 1, 64, 0);
+    Spieler spieler;
+    spieler.setzen(dort);
+    fw::Fenster fenster;
+    auto huepfer = [&](int bilder) {
+        int zahl = 0;
+        bool oben = spieler.fuesse().y > dort.y + 0.3f;
+        for (int i = 0; i < bilder; ++i) {
+            spieler.schritt(1.0f / 60.0f, welt, fenster, true);
+            bool nun = spieler.fuesse().y > dort.y + 0.3f;
+            zahl += nun && !oben ? 1 : 0;
+            oben = nun;
+        }
+        return zahl;
+    };
+    huepfer(30);
+    pruefe(huepfer(120) == 0, "Ohne Leertaste bleibt man stehen");
+    fenster.tasteMelden(VK_SPACE, true);
+    pruefe(huepfer(300) >= 5, "Mit gehaltener Leertaste springt man immer weiter");
+    fenster.tasteMelden(VK_SPACE, false);
+    huepfer(60);
+    pruefe(huepfer(120) == 0, "Nach dem Loslassen hoert das Springen auf");
+    spieler.blickSetzen(0.0f, 0.0f);
+    spieler.umsehen(100.0f, 0.0f);
+    float weit = std::fabs(spieler.gierung());
+    pruefe(weit > 0.08f && weit < 0.2f, "Die Maus dreht ruhig");
+}
+
+void modellePruefen() {
+    Modelle modelle;
+    pruefe(modelle.laden(fw::ordnerNeben("modelle\\blockwelt.fwm"), false), "Die Modelldatei laesst sich lesen");
+    for (const char* name : {"schaf.koerper", "huhn.kopf", "hase.beinHL", "ruru.schwanz", "picke_standard", "kronensplitter", "schmied.4", "magd.12"}) {
+        pruefe(modelle.teil(name) != nullptr, name);
+    }
+    pruefe(!modelle.laden(fw::ordnerNeben("bin\\BLOCKWELT.exe"), false), "Fremde Dateien werden abgelehnt");
+}
+
 }
 
 int pruefungenLaufen() {
@@ -179,6 +293,12 @@ int pruefungenLaufen() {
     strahlPruefen();
     std::printf(" Speichern\n");
     speichernPruefen();
+    std::printf(" Reise\n");
+    reisePruefen();
+    std::printf(" Steuerung\n");
+    springenPruefen();
+    std::printf(" Modelle\n");
+    modellePruefen();
     std::printf("\n%d Pruefungen, %d Fehler\n", pruefZahl, fehlerZahl);
     return fehlerZahl == 0 ? 0 : 1;
 }

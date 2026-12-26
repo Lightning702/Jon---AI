@@ -449,7 +449,7 @@ void buildSignpost(BuildingMesh& out) {
 
 }
 
-void BuildingLibrary::build() {
+void BuildingLibrary::build(const ModellBuch* book) {
     buildCottage(meshes[BUILD_COTTAGE]);
     buildLonghouse(meshes[BUILD_LONGHOUSE]);
     buildTower(meshes[BUILD_TOWER]);
@@ -462,10 +462,24 @@ void BuildingLibrary::build() {
     buildRuinArch(meshes[BUILD_RUIN_ARCH]);
     buildStandingStone(meshes[BUILD_STANDING_STONE]);
     buildSignpost(meshes[BUILD_SIGNPOST]);
+
+    if (!book) return;
+    const char* names[BUILD_COUNT] = {
+        "haus_klein", "haus_gross", "turm", "brunnen", "stand", "zaun",
+        "banner", "feuer", "schrein", "bogen", "stein", "wegweiser"
+    };
+    for (int i = 0; i < BUILD_COUNT; i++) {
+        if (!book->fill(names[i], meshes[i].mesh)) continue;
+        meshes[i].bounds = meshes[i].mesh.bounds();
+        book->fill(std::string(names[i]) + "__f", meshes[i].distant);
+    }
 }
 
 void BuildingLibrary::destroy() {
-    for (int i = 0; i < BUILD_COUNT; i++) meshes[i].mesh.destroy();
+    for (int i = 0; i < BUILD_COUNT; i++) {
+        meshes[i].mesh.destroy();
+        meshes[i].distant.destroy();
+    }
 }
 
 Vec2 resolveBoxes(const std::vector<BoxCollider>& boxes, const Vec2& point, float radius) {

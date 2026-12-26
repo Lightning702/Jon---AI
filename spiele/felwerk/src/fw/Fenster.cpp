@@ -54,6 +54,7 @@ bool Fenster::oeffnen(const FensterWunsch& wunsch) {
 
     HDC dc = GetDC(griff);
     geraet = dc;
+    rohmausAnmelden();
 
     PIXELFORMATDESCRIPTOR beschreibung = {};
     beschreibung.nSize = sizeof(PIXELFORMATDESCRIPTOR);
@@ -182,6 +183,9 @@ void Fenster::vsyncSetzen(bool an) {
 void Fenster::mausFangen(bool an) {
     if (mausFang == an) return;
     mausFang = an;
+    mausDeltaX = 0.0f;
+    mausDeltaY = 0.0f;
+    rohBekannt = false;
     ShowCursor(an ? FALSE : TRUE);
     if (an && fenster) {
         SetCapture(static_cast<HWND>(fenster));
@@ -226,9 +230,35 @@ void Fenster::maustasteMelden(Maustaste taste, bool gedrueckt) {
     maustasten[static_cast<int>(taste)] = gedrueckt;
 }
 
+void Fenster::rohmausAnmelden() {
+    RAWINPUTDEVICE geber = {};
+    geber.usUsagePage = 0x01;
+    geber.usUsage = 0x02;
+    geber.hwndTarget = static_cast<HWND>(fenster);
+    rohmaus = RegisterRawInputDevices(&geber, 1, sizeof(geber)) != FALSE;
+}
+
+void Fenster::rohmausMelden(float x, float y, bool absolut) {
+    if (absolut) {
+        if (rohBekannt && mausFang) {
+            mausDeltaX += x - rohX;
+            mausDeltaY += y - rohY;
+        }
+        rohX = x;
+        rohY = y;
+        rohBekannt = true;
+        return;
+    }
+    if (!mausFang) return;
+    mausDeltaX += x;
+    mausDeltaY += y;
+}
+
 void Fenster::mausMelden(float x, float y) {
-    mausDeltaX += x - mausX;
-    mausDeltaY += y - mausY;
+    if (!mausFang || !rohmaus) {
+        mausDeltaX += x - mausX;
+        mausDeltaY += y - mausY;
+    }
     mausX = x;
     mausY = y;
 }
@@ -297,6 +327,24 @@ LRESULT CALLBACK ablauf(HWND griff, UINT nachricht, WPARAM wparam, LPARAM lparam
         case WM_MBUTTONUP:
             fenster->maustasteMelden(Maustaste::Mitte, false);
             return 0;
+        case WM_INPUT: {
+            RAWINPUT daten;
+            UINT mass = sizeof(daten);
+            UINT gelesen = GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam), RID_INPUT, &daten, &mass, sizeof(RAWINPUTHEADER));
+            if (gelesen != static_cast<UINT>(-1) && daten.header.dwType == RIM_TYPEMOUSE) {
+                const RAWMOUSE& maus = daten.data.mouse;
+                bool absolut = (maus.usFlags & MOUSE_MOVE_ABSOLUTE) != 0;
+                float x = static_cast<float>(maus.lLastX);
+                float y = static_cast<float>(maus.lLastY);
+                if (absolut) {
+                    bool alle = (maus.usFlags & MOUSE_VIRTUAL_DESKTOP) != 0;
+                    x *= static_cast<float>(GetSystemMetrics(alle ? SM_CXVIRTUALSCREEN : SM_CXSCREEN)) / 65535.0f;
+                    y *= static_cast<float>(GetSystemMetrics(alle ? SM_CYVIRTUALSCREEN : SM_CYSCREEN)) / 65535.0f;
+                }
+                fenster->rohmausMelden(x, y, absolut);
+            }
+            return DefWindowProcA(griff, nachricht, wparam, lparam);
+        }
         case WM_MOUSEMOVE:
             fenster->mausMelden(static_cast<float>(GET_X_LPARAM(lparam)),
                                 static_cast<float>(GET_Y_LPARAM(lparam)));

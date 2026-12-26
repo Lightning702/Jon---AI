@@ -130,12 +130,33 @@ void HumanRig::build() {
     mb.clear(); buildLimb(mb, MAT_CLOTH_WHITE, 0.055f, 0.038f, 0.395f); mb.build(parts[PART_SHIN_R]);
     mb.clear(); buildFoot(mb); mb.build(parts[PART_FOOT_R]);
 
-    for (int i = 0; i < PART_COUNT; i++) bounds[i] = parts[i].bounds();
     LOG_INFO("Human rig built (%d parts)", (int)PART_COUNT);
 }
 
 void HumanRig::destroy() {
     for (int i = 0; i < PART_COUNT; i++) parts[i].destroy();
+    looks.clear();
+}
+
+bool HumanRig::loadModels(const ModellBuch& book, const std::vector<std::string>& names) {
+    looks.clear();
+    for (const std::string& name : names) {
+        if (!book.has(name + ".0") || !book.has(name + ".4")) continue;
+        for (int i = 0; i < PART_COUNT; i++) {
+            Ref<Mesh> m = std::make_shared<Mesh>();
+            book.fill(name + "." + std::to_string(i), *m);
+            looks.push_back(m);
+        }
+    }
+    LOG_INFO("Human models: %d", modelCount());
+    return !looks.empty();
+}
+
+const Mesh& HumanRig::modelPart(int variant, int index) const {
+    int n = modelCount();
+    if (n == 0) return part(index);
+    int v = ((variant % n) + n) % n;
+    return *looks[(size_t)(v * PART_COUNT + clampi(index, 0, PART_COUNT - 1))];
 }
 
 void HumanInstance::configure(int type, u64 seed) {
@@ -303,22 +324,22 @@ void HumanInstance::computePose(float t) {
     bobY = -std::fabs(std::sin(legPhase)) * 0.022f * walk;
     hipDrop = std::sin(legPhase) * 0.018f * walk;
 
-    Mat4 root = Mat4::translate(position + Vec3(sway, bobY - sitAmount * 0.34f, 0)) * Mat4::rotateY(yaw);
+    Mat4 root = Mat4::translate(position + Vec3(sway, bobY - sitAmount * 0.34f, 0)) * Mat4::rotateY(-yaw);
 
     float pelvisY = 0.96f * s - sitAmount * 0.06f;
     Mat4 pelvis = root * Mat4::translate(Vec3(0, pelvisY, 0)) * Mat4::rotateZ(hipDrop) * Mat4::rotateY(spineTwist * 0.25f) * Mat4::scale(Vec3(b, 1, b));
     partTransforms[PART_PELVIS] = pelvis;
 
-    Mat4 abdomen = pelvis * Mat4::translate(Vec3(0, 0.115f * s, 0)) * Mat4::rotateX(leanForward * 0.4f) * Mat4::rotateY(spineTwist * 0.3f);
+    Mat4 abdomen = pelvis * Mat4::translate(Vec3(0, 0.115f * s, 0)) * Mat4::rotateX(-leanForward * 0.4f) * Mat4::rotateY(spineTwist * 0.3f);
     partTransforms[PART_ABDOMEN] = abdomen * Mat4::scale(Vec3(1, breathScale, 1));
 
-    Mat4 chest = abdomen * Mat4::translate(Vec3(0, 0.165f * s, 0)) * Mat4::rotateX(leanForward * 0.6f) * Mat4::rotateY(spineTwist * 0.45f);
+    Mat4 chest = abdomen * Mat4::translate(Vec3(0, 0.165f * s, 0)) * Mat4::rotateX(-leanForward * 0.6f) * Mat4::rotateY(spineTwist * 0.45f);
     partTransforms[PART_CHEST] = chest * Mat4::scale(Vec3(breathScale, breathScale, breathScale * 1.02f));
 
-    Mat4 neck = chest * Mat4::translate(Vec3(0, 0.175f * s, 0.006f)) * Mat4::rotateX(-leanForward * 0.35f);
+    Mat4 neck = chest * Mat4::translate(Vec3(0, 0.175f * s, 0.006f)) * Mat4::rotateX(leanForward * 0.35f);
     partTransforms[PART_NECK] = neck;
 
-    Mat4 head = neck * Mat4::translate(Vec3(0, 0.085f * s, 0)) * Mat4::rotateY(headYaw) * Mat4::rotateX(-headPitch);
+    Mat4 head = neck * Mat4::translate(Vec3(0, 0.085f * s, 0)) * Mat4::rotateY(-headYaw) * Mat4::rotateX(headPitch);
     partTransforms[PART_HEAD] = head;
     partTransforms[PART_HAIR] = head;
 
@@ -344,15 +365,15 @@ void HumanInstance::computePose(float t) {
     for (int side = 0; side < 2; side++) {
         float sx = side == 0 ? -1.0f : 1.0f;
         float step = side == 0 ? legL : legR;
-        float hipAngle = step * 0.34f - sitAmount * 1.42f;
+        float hipAngle = step * 0.34f + sitAmount * 1.42f;
         float knee = std::max(0.0f, -step * 0.5f) + kneeBend + (walk > 0.01f ? 0.10f : 0.045f);
 
         Mat4 hip = pelvis * Mat4::translate(Vec3(sx * 0.082f * b, -0.055f * s, 0));
         Mat4 thigh = hip * Mat4::rotateX(hipAngle);
         Mat4 kneeJoint = thigh * Mat4::translate(Vec3(0, -0.400f * s, 0));
-        Mat4 shin = kneeJoint * Mat4::rotateX(knee);
+        Mat4 shin = kneeJoint * Mat4::rotateX(-knee);
         Mat4 ankle = shin * Mat4::translate(Vec3(0, -0.395f * s, 0));
-        Mat4 foot = ankle * Mat4::rotateX(-hipAngle * 0.4f - knee * 0.5f + sitAmount * 0.7f);
+        Mat4 foot = ankle * Mat4::rotateX(knee * 0.5f - hipAngle * 0.4f + sitAmount * 0.2f);
 
         partTransforms[side == 0 ? PART_THIGH_L : PART_THIGH_R] = thigh;
         partTransforms[side == 0 ? PART_SHIN_L : PART_SHIN_R] = shin;
@@ -374,9 +395,10 @@ AABB HumanInstance::worldBounds() const {
 void HumanInstance::submit(Renderer& renderer, const HumanRig& rig) const {
     if (!active || visibility <= 0.01f) return;
 
+    bool modelled = rig.modelCount() > 0;
     for (int i = 0; i < PART_COUNT; i++) {
-        if (i == PART_HAIR && !look.hasHair) continue;
-        const Mesh& mesh = rig.part(i);
+        if (!modelled && i == PART_HAIR && !look.hasHair) continue;
+        const Mesh& mesh = modelled ? rig.modelPart(look.variant < 0 ? look.type : look.variant, i) : rig.part(i);
         if (!mesh.valid()) continue;
 
         DrawCall dc;

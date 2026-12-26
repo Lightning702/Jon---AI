@@ -1,9 +1,12 @@
 #include "BlackHolePass.hpp"
 
+#include "../../sim/BlackHoleModel.hpp"
 #include "../core/Log.hpp"
 #include "SkyCommon.hpp"
 
+#include <cmath>
 #include <string>
+#include <vector>
 
 namespace sf {
 namespace {
@@ -34,8 +37,18 @@ uniform int uMaximumSteps;
 uniform int uIntegratorOrder;
 uniform int uSkyDetail;
 uniform vec2 uPixelJitter;
+uniform float uSampleOffset;
+uniform float uCinematic;
+uniform float uFlare;
+uniform float uSkyBrightness;
+uniform int uGasSamples;
+uniform sampler2D uTurbulence;
+uniform sampler2D uTemperatureProfile;
+uniform int uStarCount;
+uniform vec4 uStarShell;
+uniform vec4 uStarParcel[18];
+uniform vec2 uStarLight[18];
 
-const float kEscapeRadius = 4200.0;
 
 float horizonRadiusOf(float spin) {
     return 1.0 + sqrt(max(1.0 - spin * spin, 0.0));
@@ -77,62 +90,115 @@ void geodesicDerivatives(float radius, float theta, float momentumRadial, float 
     derivativeMomentumPolar = -polarTerm * polarTermDerivative;
 }
 
-float pageThorneFlux(float radius, float innerRadius, float spin) {
-    float x = sqrt(max(radius, 1.0e-4));
-    float x0 = sqrt(max(innerRadius, 1.0e-4));
-    if (x <= x0) return 0.0;
-
-    float third = acos(clamp(spin, -1.0, 1.0)) / 3.0;
-    float x1 = 2.0 * cos(third - 1.0471975512);
-    float x2 = 2.0 * cos(third + 1.0471975512);
-    float x3 = -2.0 * cos(third);
-
-    float denominator = x * x * x - 3.0 * x + 2.0 * spin;
-    if (denominator <= 1.0e-5) return 0.0;
-
-    float term1 = 3.0 * (x1 - spin) * (x1 - spin) / (x1 * (x1 - x2) * (x1 - x3));
-    float term2 = 3.0 * (x2 - spin) * (x2 - spin) / (x2 * (x2 - x1) * (x2 - x3));
-    float term3 = 3.0 * (x3 - spin) * (x3 - spin) / (x3 * (x3 - x1) * (x3 - x2));
-
-    float bracket = x - x0 - 1.5 * spin * log(x / x0);
-    bracket -= term1 * log(max((x - x1) / (x0 - x1), 1.0e-6));
-    bracket -= term2 * log(max((x - x2) / (x0 - x2), 1.0e-6));
-    bracket -= term3 * log(max((x - x3) / (x0 - x3), 1.0e-6));
-
-    float flux = bracket / (x * x * x * x * x * x * x * denominator) * 3.0;
-    return max(flux, 0.0);
+float interleavedNoise(vec2 pixel) {
+    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
 
-float diskTemperatureAt(float radius, float innerRadius, float innerTemperature, float spin) {
-    float flux = pageThorneFlux(radius, innerRadius, spin);
-    if (flux <= 0.0) return 0.0;
-    float reference = pageThorneFlux(innerRadius * 1.3611111, innerRadius, spin);
-    if (reference <= 0.0) return 0.0;
-    return innerTemperature * pow(flux / reference, 0.25);
+float gasStructure(float radius, float phi, float layer, float orbitalRate) {
+    const float cycle = 74.0;
+    float logRadius = log(max(radius, 1.0));
+    float phase = uTime / cycle;
+    float firstAge = fract(phase);
+    float secondAge = fract(phase + 0.5);
+    float firstWeight = 1.0 - abs(2.0 * firstAge - 1.0);
+    float secondWeight = 1.0 - firstWeight;
+    float firstTurn = (phi - orbitalRate * (firstAge + 0.45) * cycle) * 0.15915494 + floor(phase) * 0.317;
+    float secondTurn = (phi - orbitalRate * (secondAge + 0.45) * cycle) * 0.15915494 + floor(phase + 0.5) * 0.317 + 0.47;
+    float rise = logRadius * 0.62 + layer * 0.021;
+
+    vec2 firstCoarse = textureLod(uTurbulence, vec2(firstTurn, rise), 0.0).rg;
+    vec2 secondCoarse = textureLod(uTurbulence, vec2(secondTurn, rise), 0.0).rg;
+    vec2 firstFine = textureLod(uTurbulence, vec2(firstTurn * 3.0 + 0.13, rise * 3.7 + layer * 0.05), 0.0).rg;
+    vec2 secondFine = textureLod(uTurbulence, vec2(secondTurn * 3.0 + 0.13, rise * 3.7 + layer * 0.05), 0.0).rg;
+
+    float first = firstCoarse.r * 0.62 + firstCoarse.g * 0.24 + (firstFine.g - 0.5) * 0.34;
+    float second = secondCoarse.r * 0.62 + secondCoarse.g * 0.24 + (secondFine.g - 0.5) * 0.34;
+    float gain = 1.0 / sqrt(max(firstWeight * firstWeight + secondWeight * secondWeight, 0.25));
+    return 0.43 + ((first - 0.43) * firstWeight + (second - 0.43) * secondWeight) * gain;
 }
 
-float limbDarkening(float cosineEmission) {
-    float mu = clamp(cosineEmission, 0.0, 1.0);
-    return (1.0 + 2.06 * mu) / 3.06;
+void gatherGas(vec3 position, float radius, float phi, float pathLength, float energy, float angularMomentum,
+               float spin, float diskInner, inout vec3 accumulated, inout float transmittance) {
+    float height = uDiskThickness * radius;
+    float layer = position.y / max(height, 1.0e-4);
+    if (abs(layer) > 3.2) return;
+    if (radius < diskInner * 0.72 || radius > uDiskOuterRadius * 1.18) return;
+
+    float root = sqrt(radius);
+    float orbitalRate = 1.0 / (radius * root + spin);
+    float structure = gasStructure(radius, phi, layer, orbitalRate);
+    float innerFade = smoothstep(diskInner * 0.86, diskInner * 1.22, radius);
+    float roughRadius = radius * (1.0 + (structure - 0.45) * 0.55);
+    float outerFade = 1.0 - smoothstep(uDiskOuterRadius * 0.46, uDiskOuterRadius * 1.02, roughRadius);
+    float clumps = 1.7 * pow(clamp(structure * 2.5 - 0.62, 0.0, 1.8), 2.0);
+    float profile = exp(-0.5 * layer * layer);
+    float supply = 0.75 + 1.15 * sqrt(max(uAccretionRate, 0.0));
+    float density = profile * innerFade * outerFade * (0.05 + clumps) * supply * uDiskOpacity;
+    float opticalStep = density * pathLength * 1.9 / max(height, 1.0e-4);
+    if (opticalStep < 1.0e-5) return;
+
+    float orbitalDenominator = max(1.0 - 3.0 / radius + 2.0 * spin / (radius * root), 0.03);
+    float inverseRoot = 1.0 / sqrt(orbitalDenominator);
+    float orbitTime = (1.0 + spin / (radius * root)) * inverseRoot;
+    float orbitAzimuth = inverseRoot / (radius * root);
+    float shift = 1.0 / max(energy * orbitTime - angularMomentum * orbitAzimuth, 0.08);
+
+    float profileCoordinate = clamp((radius - diskInner) / max(uDiskOuterRadius * 1.2 - diskInner, 0.1), 0.0, 1.0);
+    float relativeTemperature = max(textureLod(uTemperatureProfile, vec2(sqrt(profileCoordinate), 0.5), 0.0).r, 0.10);
+    float supplyHeat = pow(max(uAccretionRate, 1.0e-3), 0.12);
+
+    vec3 glow;
+    if (uCinematic > 0.5) {
+        float softShift = mix(1.0, shift, 0.52);
+        float kelvin = uDiskInnerTemperature * relativeTemperature * supplyHeat * softShift * 0.62 *
+                       (0.62 + 0.86 * structure);
+        float radiance = pow(relativeTemperature, 2.1) * pow(softShift, 3.0) * (0.16 + 3.6 * structure * structure);
+        glow = blackBodyRadiance(kelvin, radiance);
+    } else {
+        float kelvin = uDiskInnerTemperature * relativeTemperature * supplyHeat * shift;
+        glow = blackBodyRadiance(kelvin, pow(relativeTemperature, 4.0) * pow(shift, 4.0));
+    }
+    glow *= uDiskBrightness * (1.0 + uFlare * exp(-pow((radius - diskInner * 1.5) / (diskInner * 1.3), 2.0)));
+
+    float caught = 1.0 - exp(-opticalStep);
+    accumulated += glow * caught * transmittance;
+    transmittance *= 1.0 - caught;
 }
 
-float diskDensityPattern(float radius, float phi, float spin, float time) {
-    float orbitalRate = 1.0 / (pow(max(radius, 1.0e-3), 1.5) + spin);
-    float trailingPhi = phi - orbitalRate * time * 46.0;
-    float logRadius = log(max(radius, 1.0e-3));
-
-    float shear = orbitalRate * 1.5 / max(radius, 1.0e-3);
-    float shearedPhi = trailingPhi + shear * logRadius * 220.0;
-
-    vec2 azimuthal = vec2(cos(shearedPhi), sin(shearedPhi));
-    vec3 coarse = vec3(azimuthal * (radius * 0.16), logRadius * 6.4);
-    vec3 fine = vec3(azimuthal * (radius * 0.90), logRadius * 22.0);
-
-    float filaments = skyFractal(coarse, 4);
-    float fineStructure = skyFractal(fine, 3);
-    float spiralWave = 0.5 + 0.5 * sin(shearedPhi * 2.0 + logRadius * 5.4);
-    float turbulence = mix(filaments, fineStructure, 0.38);
-    return clamp(0.30 + turbulence * 1.42 * (0.52 + 0.48 * spiralWave), 0.0, 2.0);
+void gatherStar(vec3 from, vec3 to, float energy, inout vec3 accumulated, inout float transmittance) {
+    vec3 travel = to - from;
+    float lengthSquared = max(dot(travel, travel), 1.0e-8);
+    float nearestShell = clamp(dot(uStarShell.xyz - from, travel) / lengthSquared, 0.0, 1.0);
+    if (length(from + travel * nearestShell - uStarShell.xyz) > uStarShell.w) return;
+    float span = sqrt(lengthSquared);
+    for (int index = 0; index < uStarCount; ++index) {
+        vec4 parcel = uStarParcel[index];
+        float thinning = 1.0;
+        if (index + 1 < uStarCount) {
+            vec4 following = uStarParcel[index + 1];
+            vec3 link = following.xyz - parcel.xyz;
+            float gap = length(link);
+            if (gap < 13.0) {
+                float place = clamp(dot((from + to) * 0.5 - parcel.xyz, link) / max(gap * gap, 1.0e-6), 0.0, 1.0);
+                parcel = mix(parcel, following, place);
+                thinning = 1.0 / (1.0 + gap * 0.55);
+            }
+        }
+        float along = clamp(dot(parcel.xyz - from, travel) / lengthSquared, 0.0, 1.0);
+        vec3 offset = from + travel * along - parcel.xyz;
+        float ratio = dot(offset, offset) / (parcel.w * parcel.w);
+        if (ratio > 4.0) continue;
+        vec3 lineOffset = from + travel * (dot(parcel.xyz - from, travel) / lengthSquared) - parcel.xyz;
+        float rimRatio = dot(lineOffset, lineOffset) / (parcel.w * parcel.w);
+        float streaks = 0.55 + 0.9 * textureLod(uTurbulence, parcel.xz * 0.031 + offset.xy * 0.09, 0.0).g;
+        float density = exp(-ratio * 1.9) * 2.6 * uStarLight[index].y * thinning * mix(streaks, 1.0, thinning * thinning);
+        float caught = 1.0 - exp(-density * min(span, parcel.w * 1.8) / parcel.w);
+        float redshift = sqrt(max(1.0 - 2.0 / max(length(parcel.xyz), 2.05), 0.0));
+        vec3 glow = blackBodyRadiance(uStarLight[index].x * mix(1.0, redshift, 0.6) * (0.44 + 0.38 * exp(-rimRatio * 1.3)),
+                                      (1.6 + (9.0 + 15.0 * thinning) * exp(-rimRatio * 1.9)) * redshift * mix(streaks, 1.0, thinning * thinning));
+        accumulated += glow * caught * transmittance;
+        transmittance *= 1.0 - caught;
+    }
 }
 
 vec3 jetEmissionAt(vec3 position, float spin, float time) {
@@ -206,13 +272,15 @@ void main() {
 
     vec3 accumulated = vec3(0.0);
     vec3 previousCartesian = boyerLindquistToCartesian(radius, theta, phi, spin);
-    float previousCosine = cos(theta);
+    float transmittance = 1.0;
+    float escapeRadius = max(420.0, radius * 1.25);
+    float ditherOffset = fract(interleavedNoise(gl_FragCoord.xy) + uSampleOffset);
+    float gasReach = uDiskOuterRadius * 1.18;
+    float gasAngle = uDiskThickness * 3.2;
     float previousRadius = radius;
     float previousPhi = phi;
     bool escaped = false;
     bool captured = false;
-    bool diskHit = false;
-    vec3 diskColor = vec3(0.0);
     vec3 escapeDirection = viewDirection;
 
     for (int iteration = 0; iteration < uMaximumSteps; ++iteration) {
@@ -222,10 +290,17 @@ void main() {
                             derivativeMomentumRadial, derivativeMomentumPolar);
 
         float radialSpeed = abs(derivativeRadius) + 1.0e-6;
-        float targetAdvance = uStepFraction * (radius + 1.0);
+        float roomy = radius > gasReach * 1.3 ? 2.6 : 1.0;
+        float targetAdvance = uStepFraction * (radius + 1.0) * roomy;
         float stepSize = targetAdvance / radialSpeed;
         float polarSpeed = abs(derivativeTheta) + 1.0e-6;
-        stepSize = min(stepSize, 0.045 / polarSpeed);
+        float fromPlane = abs(theta - 1.57079633);
+        float polarAdvance = 0.045;
+        if (radius < gasReach && radius > diskInner * 0.72) {
+            polarAdvance = clamp(max(uDiskThickness * 0.85, (fromPlane - gasAngle) * 0.8), 0.004, 0.045);
+        }
+        polarAdvance = min(polarAdvance, max(abs(sin(theta)) * 0.45, uStepFraction * 0.30));
+        stepSize = min(stepSize, polarAdvance / polarSpeed);
         float azimuthSpeed = abs(derivativePhi) + 1.0e-6;
         stepSize = min(stepSize, 0.075 / azimuthSpeed);
         stepSize = -stepSize;
@@ -278,79 +353,119 @@ void main() {
         vec3 currentCartesian = boyerLindquistToCartesian(radius, theta, phi, spin);
         if (uJetStrength > 0.001) {
             float segmentLength = length(currentCartesian - previousCartesian);
-            accumulated += jetEmissionAt((currentCartesian + previousCartesian) * 0.5, spin, uTime) *
+            accumulated += transmittance * jetEmissionAt((currentCartesian + previousCartesian) * 0.5, spin, uTime) *
                            min(segmentLength, 6.0);
         }
 
-        float currentCosine = cos(theta);
-        if (previousCosine * currentCosine < 0.0 && !diskHit) {
-            float blend = previousCosine / max(previousCosine - currentCosine, 1.0e-6);
-            float crossingRadius = mix(previousRadius, radius, clamp(blend, 0.0, 1.0));
-            float crossingPhi = mix(previousPhi, phi, clamp(blend, 0.0, 1.0));
-            if (crossingRadius >= diskInner && crossingRadius <= uDiskOuterRadius) {
-                float orbitalDenominator = crossingRadius * crossingRadius * crossingRadius -
-                                           3.0 * crossingRadius * crossingRadius +
-                                           2.0 * spin * pow(max(crossingRadius, 1.0e-3), 1.5);
-                if (orbitalDenominator > 1.0e-5) {
-                    float inverseRoot = 1.0 / sqrt(orbitalDenominator);
-                    float orbitTime = (pow(crossingRadius, 1.5) + spin) * inverseRoot;
-                    float orbitAzimuth = inverseRoot;
-                    float emittedEnergy = energy * orbitTime - angularMomentum * orbitAzimuth;
-                    float shift = 1.0 / max(abs(emittedEnergy), 1.0e-4);
-
-                    float restTemperature = diskTemperatureAt(crossingRadius, diskInner, uDiskInnerTemperature, spin) *
-                                            pow(max(uAccretionRate, 1.0e-3), 0.25);
-                    if (restTemperature > 1.0) {
-                        float observedTemperature = restTemperature * shift;
-                        float density = diskDensityPattern(crossingRadius, crossingPhi, spin, uTime);
-                        float radialFade = smoothstep(uDiskOuterRadius, uDiskOuterRadius * 0.72, crossingRadius);
-
-                        vec3 travel = normalize(currentCartesian - previousCartesian);
-                        float cosineEmission = abs(travel.y);
-                        float scaleHeight = max(uDiskThickness * crossingRadius, 1.0e-4);
-                        float slabPath = scaleHeight / max(cosineEmission, 0.02);
-                        float opticalDepth = 1.0 - exp(-density * slabPath * 2.2);
-                        float rim = smoothstep(0.30, 0.02, cosineEmission) *
-                                    smoothstep(diskInner * 2.6, diskInner * 1.02, crossingRadius);
-
-                        float beaming = pow(shift, 4.0);
-                        float normalizedTemperature = restTemperature / max(uDiskInnerTemperature, 1.0);
-                        float radiance = pow(normalizedTemperature, 4.0) * beaming * opticalDepth * radialFade *
-                                         limbDarkening(cosineEmission) * (1.0 + rim * 0.85) * uDiskBrightness;
-
-                        diskColor = blackBodyRadiance(observedTemperature, radiance) * uDiskOpacity;
-                        diskHit = true;
-                        accumulated += diskColor;
-                        break;
-                    }
-                }
+        if (min(radius, previousRadius) < gasReach &&
+            min(abs(currentCartesian.y), abs(previousCartesian.y)) < gasAngle * max(radius, previousRadius) * 1.1 + 0.02) {
+            vec3 segment = currentCartesian - previousCartesian;
+            float portion = length(segment) / float(uGasSamples);
+            for (int part = 0; part < uGasSamples; ++part) {
+                float blend = (float(part) + ditherOffset) / float(uGasSamples);
+                gatherGas(previousCartesian + segment * blend, mix(previousRadius, radius, blend),
+                          mix(previousPhi, phi, blend), portion, energy, angularMomentum, spin, diskInner,
+                          accumulated, transmittance);
             }
         }
+        if (uStarCount > 0) gatherStar(previousCartesian, currentCartesian, energy, accumulated, transmittance);
+        if (transmittance < 0.004) break;
 
-        if (radius > kEscapeRadius) {
+        if (radius > escapeRadius && radius > previousRadius) {
             escaped = true;
             escapeDirection = normalize(currentCartesian - previousCartesian);
             break;
         }
 
         previousCartesian = currentCartesian;
-        previousCosine = currentCosine;
         previousRadius = radius;
         previousPhi = phi;
     }
 
-    if (!diskHit && !captured) {
+    if (!captured && transmittance > 0.004) {
         if (!escaped) {
             escapeDirection = normalize(previousCartesian);
         }
         float backgroundShift = clamp(1.0 / max(energy, 1.0e-3), 0.2, 5.0);
         vec3 sky = sampleDeepSky(escapeDirection, uTime, uSkyDetail);
-        accumulated += applySpectralShift(sky, backgroundShift);
+        accumulated += applySpectralShift(sky, backgroundShift) * transmittance * uSkyBrightness;
     }
 
-    fragColor = vec4(accumulated * uExposure, 1.0);
+    fragColor = vec4(min(accumulated * uExposure, vec3(900.0)), 1.0);
 }
 )GLSL";
+
+f32 latticeHash(i32 x, i32 y, u32 seed) {
+    u32 value = static_cast<u32>(x) * 374761393u + static_cast<u32>(y) * 668265263u + seed * 2246822519u;
+    value = (value ^ (value >> 13)) * 1274126177u;
+    value ^= value >> 16;
+    return static_cast<f32>(value & 0xFFFFFFu) / static_cast<f32>(0xFFFFFF);
+}
+
+f32 periodicNoise(f32 x, f32 y, i32 periodX, i32 periodY, u32 seed) {
+    const f32 floorX = std::floor(x);
+    const f32 floorY = std::floor(y);
+    const f32 localX = x - floorX;
+    const f32 localY = y - floorY;
+    const f32 weightX = localX * localX * localX * (localX * (localX * 6.0f - 15.0f) + 10.0f);
+    const f32 weightY = localY * localY * localY * (localY * (localY * 6.0f - 15.0f) + 10.0f);
+    const auto wrap = [](i32 value, i32 period) { return ((value % period) + period) % period; };
+    const i32 x0 = wrap(static_cast<i32>(floorX), periodX);
+    const i32 x1 = wrap(static_cast<i32>(floorX) + 1, periodX);
+    const i32 y0 = wrap(static_cast<i32>(floorY), periodY);
+    const i32 y1 = wrap(static_cast<i32>(floorY) + 1, periodY);
+    const f32 upper = mixValue(latticeHash(x0, y0, seed), latticeHash(x1, y0, seed), weightX);
+    const f32 lower = mixValue(latticeHash(x0, y1, seed), latticeHash(x1, y1, seed), weightX);
+    return mixValue(upper, lower, weightY);
+}
+
+f32 periodicFractal(f32 u, f32 v, i32 baseU, i32 baseV, i32 octaves, u32 seed, bool ridged) {
+    f32 total = 0.0f;
+    f32 amplitude = 0.5f;
+    f32 normalization = 0.0f;
+    for (i32 octave = 0; octave < octaves; ++octave) {
+        const i32 periodU = baseU << octave;
+        const i32 periodV = baseV << octave;
+        f32 value = periodicNoise(u * static_cast<f32>(periodU), v * static_cast<f32>(periodV), periodU, periodV,
+                                  seed + static_cast<u32>(octave) * 17u);
+        if (ridged) {
+            value = 1.0f - std::fabs(value * 2.0f - 1.0f);
+            value *= value;
+        }
+        total += value * amplitude;
+        normalization += amplitude;
+        amplitude *= 0.55f;
+    }
+    return total / normalization;
+}
+
+GLuint createTurbulenceTexture() {
+    constexpr i32 size = 768;
+    std::vector<f32> pixels(static_cast<usize>(size) * size * 2);
+    for (i32 row = 0; row < size; ++row) {
+        const f32 v = (static_cast<f32>(row) + 0.5f) / static_cast<f32>(size);
+        for (i32 column = 0; column < size; ++column) {
+            const f32 u = (static_cast<f32>(column) + 0.5f) / static_cast<f32>(size);
+            const f32 bend = periodicFractal(u, v, 3, 5, 3, 91u, false) - 0.5f;
+            const f32 swirl = periodicFractal(u, v, 4, 7, 2, 47u, false) - 0.5f;
+            const f32 warpedU = u + bend * 0.10f;
+            const f32 warpedV = v + swirl * 0.055f;
+            const usize offset = (static_cast<usize>(row) * size + column) * 2;
+            pixels[offset] = periodicFractal(warpedU, warpedV, 3, 11, 6, 5u, false);
+            pixels[offset + 1] = periodicFractal(warpedU, warpedV, 4, 22, 5, 23u, true);
+        }
+    }
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, size, size, 0, GL_RG, GL_FLOAT, pixels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    return texture;
+}
 
 std::string buildFragmentSource() {
     std::string source = "#version 330 core\n";
@@ -367,11 +482,16 @@ Status BlackHolePass::initialize() {
     const std::string fragmentSource = buildFragmentSource();
     const Status compiled = shader.compile("VoidHeartKerr", kFullscreenVertexSource, fragmentSource.c_str());
     if (!compiled.ok()) return compiled;
+    turbulenceTexture = createTurbulenceTexture();
     logInfo("voidheart", "Kerr-Raymarcher bereit");
     return statusOk();
 }
 
 void BlackHolePass::release() {
+    if (turbulenceTexture != 0) glDeleteTextures(1, &turbulenceTexture);
+    if (profileTexture != 0) glDeleteTextures(1, &profileTexture);
+    turbulenceTexture = 0;
+    profileTexture = 0;
     shader.release();
     target.release();
     triangle.release();
@@ -393,12 +513,34 @@ f32 haltonSequence(u32 index, u32 base) {
 
 }
 
+void BlackHolePass::refreshTemperatureProfile(f32 innerRadius, f32 outerRadius, f32 spin) {
+    if (profileTexture != 0 && innerRadius == profileInner && outerRadius == profileOuter && spin == profileSpin) return;
+    profileInner = innerRadius;
+    profileOuter = outerRadius;
+    profileSpin = spin;
+    constexpr i32 samples = 256;
+    std::vector<f32> values(samples);
+    for (i32 index = 0; index < samples; ++index) {
+        const f64 share = (static_cast<f64>(index) + 0.5) / static_cast<f64>(samples);
+        const f64 radius = innerRadius + share * share * maxValue(outerRadius * 1.2 - innerRadius, 0.1);
+        values[index] = static_cast<f32>(BlackHoleModel::diskTemperatureAt(radius, innerRadius, 1.0, spin));
+    }
+    if (profileTexture == 0) glGenTextures(1, &profileTexture);
+    glBindTexture(GL_TEXTURE_2D, profileTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, samples, 1, 0, GL_RED, GL_FLOAT, values.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
 void BlackHolePass::render(const Camera& camera, const BlackHoleRenderParameters& parameters, u32 targetWidth,
                            u32 targetHeight) {
     if (!shader.valid()) return;
 
+    const bool sharpening = parameters.accumulate && !parameters.flowing;
     convergenceLimit = parameters.accumulate ? maxValue(parameters.accumulationLimit, 1u) : 1u;
-    const f32 scale = parameters.accumulate ? clampValue(parameters.accumulationResolutionScale, 0.25f, 1.0f)
+    const f32 scale = sharpening ? clampValue(parameters.accumulationResolutionScale, 0.25f, 1.0f)
                                             : clampValue(parameters.resolutionScale, 0.25f, 1.0f);
     const u32 width = maxValue<u32>(64, static_cast<u32>(static_cast<f32>(targetWidth) * scale));
     const u32 height = maxValue<u32>(64, static_cast<u32>(static_cast<f32>(targetHeight) * scale));
@@ -407,7 +549,7 @@ void BlackHolePass::render(const Camera& camera, const BlackHoleRenderParameters
         sampleIndex = 0;
     }
     if (!parameters.accumulate) sampleIndex = 0;
-    if (sampleIndex >= convergenceLimit) return;
+    if (sampleIndex >= convergenceLimit && !parameters.flowing) return;
 
     const DVec3 offset = camera.position() - parameters.centerWorldPosition;
     const f64 inverseRadius = 1.0 / parameters.gravitationalRadiusMeters;
@@ -427,7 +569,8 @@ void BlackHolePass::render(const Camera& camera, const BlackHoleRenderParameters
         target.clear(0.0f, 0.0f, 0.0f, 1.0f, false);
         glDisable(GL_BLEND);
     } else if (gl().blendColor) {
-        const f32 weight = 1.0f / static_cast<f32>(sampleIndex + 1);
+        const f32 even = 1.0f / static_cast<f32>(sampleIndex + 1);
+        const f32 weight = parameters.flowing ? maxValue(even, parameters.flowingWeight) : even;
         glEnable(GL_BLEND);
         gl().blendColor(0.0f, 0.0f, 0.0f, weight);
         glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
@@ -441,7 +584,28 @@ void BlackHolePass::render(const Camera& camera, const BlackHoleRenderParameters
     const f32 jitterY = sampleIndex == 0 ? 0.0f
                                          : (haltonSequence(sampleIndex, 3) - 0.5f) / static_cast<f32>(height);
 
+    refreshTemperatureProfile(innerRadius, parameters.diskOuterRadius, parameters.spinParameter);
+    bindTextureUnit(0, turbulenceTexture);
+    bindTextureUnit(1, profileTexture);
+
     shader.bind();
+    shader.setTextureUnit("uTurbulence", 0);
+    shader.setTextureUnit("uTemperatureProfile", 1);
+    shader.setFloat("uSampleOffset", std::fmod(static_cast<f32>(frameIndex % 1024u) * 0.61803399f, 1.0f));
+    shader.setFloat("uCinematic", parameters.cinematicColors ? 1.0f : 0.0f);
+    shader.setFloat("uFlare", parameters.flare);
+    shader.setFloat("uSkyBrightness", parameters.skyBrightness);
+    shader.setInt("uGasSamples", parameters.gasSamples);
+    shader.setInt("uStarCount", static_cast<i32>(parameters.starCount));
+    if (parameters.starCount > 0) {
+        shader.setVec4("uStarShell", parameters.starShell);
+        for (u32 index = 0; index < parameters.starCount; ++index) {
+            const std::string slot = "[" + std::to_string(index) + "]";
+            shader.setVec4(("uStarParcel" + slot).c_str(), parameters.starParcels[index]);
+            shader.setVec2(("uStarLight" + slot).c_str(), parameters.starTemperatures[index],
+                           parameters.starBrightness[index]);
+        }
+    }
     shader.setVec2("uPixelJitter", jitterX, jitterY);
     shader.setVec3("uCameraRight", camera.right());
     shader.setVec3("uCameraUp", camera.up());
@@ -453,7 +617,7 @@ void BlackHolePass::render(const Camera& camera, const BlackHoleRenderParameters
     shader.setFloat("uDiskInnerRadius", innerRadius);
     shader.setFloat("uDiskOuterRadius", parameters.diskOuterRadius);
     shader.setFloat("uDiskInnerTemperature", parameters.diskInnerTemperatureKelvin);
-    shader.setFloat("uDiskThickness", parameters.diskThickness);
+    shader.setFloat("uDiskThickness", parameters.diskThickness * 0.42f);
     shader.setFloat("uDiskOpacity", parameters.diskOpacity);
     shader.setFloat("uDiskBrightness", parameters.diskBrightness);
     shader.setFloat("uJetStrength", parameters.jetStrength);
@@ -467,7 +631,10 @@ void BlackHolePass::render(const Camera& camera, const BlackHoleRenderParameters
 
     triangle.draw();
     glDisable(GL_BLEND);
+    bindTextureUnit(1, 0);
+    bindTextureUnit(0, 0);
     ++sampleIndex;
+    ++frameIndex;
 }
 
 f32 BlackHolePass::horizonRadius(f32 spin) {

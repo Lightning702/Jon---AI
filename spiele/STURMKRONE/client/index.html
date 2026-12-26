@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: blob: data:; worker-src 'self' blob:">
+<title>STURMKRONE</title>
+<link rel="icon" href="bilder/sieg_krone.webp">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<canvas id="welt" aria-label="Spielwelt"></canvas>
+<div id="hud" hidden></div>
+<div id="menue" hidden></div>
+<div id="reglerfenster" hidden><div class="tafel"><h2>Einstellungen</h2><div class="inhalt"></div><button class="gross" data-zu>Fertig</button></div></div>
+<div id="hinweis" role="status"></div>
+<div id="blende"></div>
+<div id="laden"><h1>STURM<em>KRONE</em></h1><div><i></i></div><p>Die Insel wird vorbereitet</p></div>
+<script type="module" src="spiel.js"></script>
+</body>
+</html>

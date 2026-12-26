@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Terrain.h"
+#include "../render/Modell.h"
 
 namespace aeth {
 
@@ -22,6 +23,7 @@ enum BuildingType {
 
 struct BuildingMesh {
     echo::Mesh mesh;
+    echo::Mesh distant;
     em::AABB bounds;
     em::Vec2 blockHalf = em::Vec2(0, 0);
     float blockHeight = 0.0f;
@@ -48,7 +50,7 @@ struct BoxCollider {
 
 class BuildingLibrary {
 public:
-    void build();
+    void build(const echo::ModellBuch* book);
     void destroy();
     const BuildingMesh& get(int type) const { return meshes[type < 0 || type >= BUILD_COUNT ? 0 : type]; }
 

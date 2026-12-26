@@ -1,11 +1,19 @@
 #pragma once
 
+#include <cmath>
+
 #include "fw/Mathe.hpp"
 
 namespace blockwelt {
 
-constexpr int KACHELN = 20;
-constexpr int KACHEL = 16;
+constexpr int KACHELN = 32;
+constexpr int KACHEL = 128;
+constexpr int LAUBWERK = 24;
+constexpr int HALME = 25;
+constexpr int BLUME_ROT = 26;
+constexpr int BLUME_GELB = 27;
+constexpr int DISTEL = 28;
+constexpr int BLUME_BLAU = 29;
 
 class Atlas {
 public:
@@ -16,12 +24,9 @@ public:
     unsigned kennung() const { return textur; }
 
     static fw::Vec2 bildpunkt(int kachel, float u, float v) {
-        const float rand = 0.5f / static_cast<float>(KACHELN * KACHEL);
-        float breite = 1.0f / static_cast<float>(KACHELN);
-        float links = static_cast<float>(kachel) * breite + rand;
-        float rechts = static_cast<float>(kachel + 1) * breite - rand;
-        return fw::Vec2(links + (rechts - links) * u, rand + (1.0f - 2.0f * rand) * v);
+        return fw::Vec2(static_cast<float>(kachel) * 2.0f + 0.5f + u, v);
     }
+    static int kachelAus(fw::Vec2 bild) { return static_cast<int>(std::floor(bild.x * 0.5f)); }
 
 private:
     unsigned textur = 0;

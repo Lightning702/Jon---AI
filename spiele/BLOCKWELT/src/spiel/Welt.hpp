@@ -6,7 +6,8 @@
 #include <vector>
 
 #include "Bloecke.hpp"
-#include "fw/Maler.hpp"
+#include "Lichtmaler.hpp"
+#include "Reise.hpp"
 #include "fw/Netz.hpp"
 
 namespace blockwelt {
@@ -32,6 +33,7 @@ struct Feld {
     int gipfel = 0;
     std::vector<unsigned char> daten;
     fw::Netz fest;
+    fw::Netz gruen;
     fw::Netz fluessig;
     bool gebaut = false;
     bool schmutzig = true;
@@ -49,12 +51,14 @@ public:
     bool geladen(int x, int z) const;
 
     void umgebungPflegen(fw::Vec3 spieler, int radius, int erzeugeJeBild, int netzeJeBild);
-    void zeichnen(fw::Maler& maler, fw::Vec3 auge, float sichtweite) const;
-    void zeichnenWasser(fw::Maler& maler, fw::Vec3 auge, float sichtweite) const;
+    void zeichnen(Lichtmaler& maler, fw::Vec3 auge, float sichtweite) const;
+    void zeichnenWasser(Lichtmaler& maler, fw::Vec3 auge, float sichtweite) const;
 
     Treffer strahl(fw::Vec3 start, fw::Vec3 richtung, float weite) const;
 
-    bool speichern(const std::string& pfad) const;
+    const Bauplan& plan() const { return bauplan; }
+
+    bool speichern(const std::string& pfad, const std::string& zusatz = std::string()) const;
     bool laden(const std::string& pfad);
 
     unsigned saat() const { return saatwert; }
@@ -75,11 +79,15 @@ private:
     Feld* feldErzeugen(int cx, int cz);
     void feldFuellen(Feld& feld);
     void netzBauen(Feld& feld);
+    void bewuchs(fw::Bauer& gruen, int x, int y, int z, unsigned char id) const;
+    float wassertiefe(int x, int z) const;
     void schmutzigMachen(int x, int z);
     float eckenLicht(int x, int y, int z, int dx, int dy, int dz, int achse) const;
 
     std::unordered_map<long long, std::unique_ptr<Feld>> felder;
     std::unordered_map<long long, std::vector<std::pair<int, unsigned char>>> notizen;
+    std::unordered_map<long long, std::vector<std::pair<int, unsigned char>>> vorgaben;
+    Bauplan bauplan;
     unsigned saatwert = 1337;
     mutable int gezeichnet = 0;
 };

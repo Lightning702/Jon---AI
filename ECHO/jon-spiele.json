@@ -1,7 +1,7 @@
 {
   "sammlung": "FelWorks Game Collection",
   "herausgeber": "FelWorks",
-  "version": "1.1.0",
+  "version": "2.0.1",
   "bauen": "build.bat",
   "spiele": [
     {
@@ -9,16 +9,16 @@
       "titel": "ECHO",
       "genre": "Psychological Horror",
       "icon": "🕯️",
-      "kurz": "Ein Krankenhaus, das sich erinnert.",
-      "beschreibung": "First-Person-Horror in einem seit Jahren geschlossenen Krankenhaus: 4 Etagen, 464 Raeume, eine Regie, die auf dein Verhalten reagiert, und fuenf Enden. NEU: In jedem Flur wartet mindestens ein Jumpscare mit eigenem Kreaturen-Modell, H blendet den direkten Weg zum Ziel ein, und ueber einen Freundschaftscode spielt ihr das Krankenhaus zu zweit. In C++ geschrieben, ohne Engine, alle Texturen und Klaenge entstehen zur Laufzeit.",
-      "steuerung": "WASD laufen · Maus umsehen · F Taschenlampe · E benutzen · H Wegweiser zum Ziel · Tab Tagebuch · Esc Pause",
+      "kurz": "Sie sieht dich nicht. Sie hört dich.",
+      "beschreibung": "3:07 Uhr. Die Klinik St. Elias ruft dich an, seit neunzehn Jahren geschlossen, und am Telefon ist deine eigene Stimme. Du parkst oben auf dem Parkdeck und gehst hinunter: Station, Chirurgie, Erdgeschoss, Keller. Finde drei Sicherungen, bring den Generator zum Laufen, heb das Telefon ab und komm lebend zurück zum Auto. Schwester Hanna ist blind, aber sie hört jeden Schritt und wiederholt ihn. Schleichen, verstecken, nicht rennen. Dazu die Verbundenen, die sich nur bewegen, wenn du wegsiehst, 22 Schreckmomente, fünf Zettel und zwei Enden. Alles echte 3D-Modelle. Für eine Person.",
+      "steuerung": "WASD gehen · Maus umsehen · Umschalt rennen · Strg oder C schleichen · E oder Linksklick benutzen · F Taschenlampe · R Batterien · H Wegweiser · 1-5 Etage im Aufzug · Esc Pause und Einstellungen · F11 Vollbild",
       "vorschau": "vorschau/echo.jpg",
       "exe": "bin/ECHO.exe",
       "args": [
         "-play",
         "0"
       ],
-      "version": "1.1.0"
+      "version": "2.0.1"
     },
     {
       "id": "aetheria",
@@ -26,15 +26,15 @@
       "genre": "Fantasy Open World RPG",
       "icon": "🗡️",
       "kurz": "Eine Welt, die auf dich gewartet hat.",
-      "beschreibung": "Offene Fantasy-Welt mit sechs Doerfern, Bewohnern, Auftraegen, Stufenaufstieg, Tag- und Nachtwechsel und einer Weltkarte. NEU: Online-Koop ueber Freundschaftscode — zwei Reisende, eine Welt, gemeinsame Quests. Wald, Moor, Hochland und Schnee werden bei jedem Start neu erzeugt.",
-      "steuerung": "WASD laufen · Maus umsehen · E sprechen und sammeln · Tab Karte · Q Auftraege · F Laterne · Esc Pause",
+      "beschreibung": "Das Erste Licht ist erloschen. Reise durch eine offene Fantasy-Welt mit sieben Dörfern, hilf den Bewohnern und bring die Lichtsplitter nach Ahrenfels zurück. Häuser, Marktstände, Bäume, Tiere und Bewohner sind echte 3D-Modelle. Dazu Aufträge, Kämpfe, Stufenaufstieg, Tag und Nacht und eine Weltkarte. Zu zweit geht es über einen Freundschaftscode: eine Welt, gemeinsame Aufträge.",
+      "steuerung": "WASD laufen · Maus umsehen · Linksklick angreifen · E sprechen und sammeln · Tab Karte · Q Aufträge · F Laterne · Esc Pause",
       "vorschau": "vorschau/aetheria.jpg",
       "exe": "bin/ECHO.exe",
       "args": [
         "-play",
         "1"
       ],
-      "version": "1.1.0"
+      "version": "1.2.1"
     }
   ]
 }

@@ -276,14 +276,14 @@ void CoopMenu::draw(float time) {
     float rowW = panelW - h * 0.09f;
 
     if (view == CVIEW_HOME) {
-        heading("ONLINE KOOP", "Zwei Reisende, eine Welt. Verbindung ueber Freundschaftscode.", x, y, rowW, h);
+        heading("ONLINE KOOP", "Zwei Reisende, eine Welt. Verbindung über Freundschaftscode.", x, y, rowW, h);
         float ry = y + h * 0.115f;
-        const char* labels[] = { "SPIEL ERSTELLEN", "SPIEL BEITRETEN", "NAME AENDERN", "ZURUECK" };
+        const char* labels[] = { "SPIEL ERSTELLEN", "SPIEL BEITRETEN", "NAME ÄNDERN", "ZURÜCK" };
         const char* hints[] = {
             "Server legt eine Lobby an und nennt dir den Code",
             "Code des Gastgebers eingeben — auch von einem anderen PC",
             "",
-            "Zurueck ins Menue"
+            "Zurück ins Menü"
         };
         for (int i = 0; i < kHomeCount; i++) {
             bool active = index == i || hoverAction == kHomeItems[i];
@@ -302,7 +302,7 @@ void CoopMenu::draw(float time) {
         }
         char buf[200];
         std::snprintf(buf, sizeof(buf),
-                      "Server %s:%d   —   im Heimnetz genuegt der Code, ueber das Internet braucht der Gastgeber eine Portfreigabe",
+                      "Server %s:%d   —   im Heimnetz genügt der Code, über das Internet braucht der Gastgeber eine Portfreigabe",
                       coop->serverHost().c_str(), coop->serverPort());
         ui->text(buf, x, py + panelH - h * 0.038f, h * 0.016f, Vec4(kDim.x, kDim.y, kDim.z, 0.65f), ALIGN_LEFT);
         return;
@@ -310,7 +310,7 @@ void CoopMenu::draw(float time) {
 
     if (view == CVIEW_JOIN || view == CVIEW_NAME) {
         bool codeMode = view == CVIEW_JOIN;
-        heading(codeMode ? "SPIEL BEITRETEN" : "NAME AENDERN",
+        heading(codeMode ? "SPIEL BEITRETEN" : "NAME ÄNDERN",
                 codeMode ? "Code reicht — der Gastgeber im Netzwerk wird gefunden. Von aussen: AB39KD@adresse:8759"
                          : "So sehen dich die anderen im Spiel.",
                 x, y, rowW, h);
@@ -330,18 +330,18 @@ void CoopMenu::draw(float time) {
         float halfW = rowW * 0.48f;
         bool okHover = hoverAction == (codeMode ? ACT_JOIN_GO : ACT_NAME_OK);
         ui->rect(x, by, halfW, itemH, Vec4(kGreen.x, kGreen.y, kGreen.z, okHover ? 0.28f : 0.14f));
-        ui->text(codeMode ? "VERBINDEN" : "UEBERNEHMEN", x + halfW * 0.5f, by + itemH * 0.34f,
+        ui->text(codeMode ? "VERBINDEN" : "ÜBERNEHMEN", x + halfW * 0.5f, by + itemH * 0.34f,
                  h * 0.024f, kGreen, ALIGN_CENTER, h * 0.005f);
         pushHit(x, by, halfW, itemH, codeMode ? ACT_JOIN_GO : ACT_NAME_OK);
 
         float bx2 = x + rowW - halfW;
         bool backHover = hoverAction == ACT_BACK;
         ui->rect(bx2, by, halfW, itemH, Vec4(1, 1, 1, backHover ? 0.10f : 0.04f));
-        ui->text("ZURUECK", bx2 + halfW * 0.5f, by + itemH * 0.34f, h * 0.024f,
+        ui->text("ZURÜCK", bx2 + halfW * 0.5f, by + itemH * 0.34f, h * 0.024f,
                  Vec4(kInk.x, kInk.y, kInk.z, 0.8f), ALIGN_CENTER, h * 0.005f);
         pushHit(bx2, by, halfW, itemH, ACT_BACK);
 
-        ui->text("ENTER bestaetigt, ESC geht zurueck", x, py + panelH - h * 0.038f, h * 0.016f,
+        ui->text("ENTER bestätigt, ESC geht zurück", x, py + panelH - h * 0.038f, h * 0.016f,
                  Vec4(kDim.x, kDim.y, kDim.z, 0.6f), ALIGN_LEFT);
         return;
     }
@@ -365,9 +365,9 @@ void CoopMenu::draw(float time) {
         heading("VERBINDUNG FEHLGESCHLAGEN", coop->errorText(), x, y, rowW, h);
         float by = y + h * 0.18f;
         ui->rect(x, by, rowW * 0.45f, itemH, Vec4(1, 1, 1, hoverAction == ACT_RETRY ? 0.11f : 0.045f));
-        ui->text("ZURUECK ZUM MENUE", x + rowW * 0.225f, by + itemH * 0.34f, h * 0.023f, kInk, ALIGN_CENTER, h * 0.004f);
+        ui->text("ZURÜCK ZUM MENÜ", x + rowW * 0.225f, by + itemH * 0.34f, h * 0.023f, kInk, ALIGN_CENTER, h * 0.004f);
         pushHit(x, by, rowW * 0.45f, itemH, ACT_RETRY);
-        ui->text("Pruefe Adresse und Portfreigabe. Der Gastgeber muss Jon laufen haben.",
+        ui->text("Prüfe Adresse und Portfreigabe. Der Gastgeber muss Jon laufen haben.",
                  x, by + itemH + h * 0.02f, h * 0.017f, Vec4(kDim.x, kDim.y, kDim.z, 0.7f), ALIGN_LEFT);
         return;
     }
@@ -401,7 +401,7 @@ void CoopMenu::draw(float time) {
         std::string label = member.name;
         if (member.id == coop->localId()) label += "  (du)";
         ui->textShadow(label, x + h * 0.044f, ry + itemH * 0.24f, h * 0.024f, kInk, ALIGN_LEFT);
-        const char* tag = !member.online ? "OFFLINE" : (member.host ? "HOST" : (member.ready ? "BEREIT" : "WAEHLT"));
+        const char* tag = !member.online ? "OFFLINE" : (member.host ? "HOST" : (member.ready ? "BEREIT" : "WÄHLT"));
         Vec4 tagCol = !member.online ? kRed : (member.host ? kGold : (member.ready ? kGreen : kDim));
         ui->text(tag, x + rowW - h * 0.130f, ry + itemH * 0.28f, h * 0.018f, tagCol, ALIGN_RIGHT, h * 0.004f);
         char pingBuf[32];
@@ -433,7 +433,7 @@ void CoopMenu::draw(float time) {
     } else {
         Vec4 col = meReady ? kDim : kGreen;
         ui->rect(x, by, halfW, itemH, Vec4(col.x, col.y, col.z, hoverAction == ACT_READY ? 0.26f : 0.12f));
-        ui->text(meReady ? "BEREIT ZURUECKNEHMEN" : "BEREIT", x + halfW * 0.5f, by + itemH * 0.34f,
+        ui->text(meReady ? "BEREIT ZURÜCKNEHMEN" : "BEREIT", x + halfW * 0.5f, by + itemH * 0.34f,
                  h * 0.023f, col, ALIGN_CENTER, h * 0.004f);
         pushHit(x, by, halfW, itemH, ACT_READY);
         float bx2 = x + rowW - halfW;

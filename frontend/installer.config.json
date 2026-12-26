@@ -28,6 +28,7 @@
         "README.md",
         "bin/**/*",
         "shaders/**/*",
+        "modelle/**/*",
         "vorschau/**/*"
       ]
     },
@@ -48,7 +49,8 @@
       "to": "KATZENHOF",
       "filter": [
         "jon-spiele.json",
-        "README.md"
+        "README.md",
+        "vorschau/**/*"
       ]
     },
     {
@@ -59,17 +61,28 @@
         "README.md",
         "bin/**/*",
         "!bin/*.log",
+        "modelle/**/*",
         "vorschau/**/*"
       ]
     },
     {
-      "from": "../spiele/BLITZBAHN",
-      "to": "BLITZBAHN",
+      "from": "../spiele/RENNSPIEL",
+      "to": "RENNSPIEL",
+      "filter": [
+        "jon-spiele.json"
+      ]
+    },
+    {
+      "from": "../spiele/STURMKRONE",
+      "to": "STURMKRONE",
       "filter": [
         "jon-spiele.json",
+        "package.json",
         "README.md",
-        "bin/**/*",
-        "!bin/*.log",
+        "QUELLEN.md",
+        "server/**/*",
+        "gemeinsam/**/*",
+        "oeffentlich/**/*",
         "vorschau/**/*"
       ]
     }

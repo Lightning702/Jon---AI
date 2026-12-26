@@ -20,11 +20,11 @@ GatherDef gatherFor(int biome) {
     case BIOME_HIGHLAND: return { FLORA_CRYSTAL, "Klangkristalle", "Klangkristall" };
     case BIOME_FOREST: return { FLORA_FERN, "Silberfarn", "Silberfarn" };
     case BIOME_GOLDEN_WOOD: return { FLORA_MUSHROOM, "Leuchtpilze", "Leuchtpilz" };
-    default: return { FLORA_FLOWER, "Sonnenblueten", "Sonnenbluete" };
+    default: return { FLORA_FLOWER, "Sonnenblüten", "Sonnenblüte" };
     }
 }
 
-const char* kSpecies[] = { "Wiesenhuepfer", "Moosschleime", "Waldkobolde", "Kristallkaefer", "Nebelgeister" };
+const char* kSpecies[] = { "Wiesenhüpfer", "Moosschleime", "Waldkobolde", "Kristallkäfer", "Nebelgeister" };
 
 std::string numbered(const char* prefix, int n, const char* noun) {
     char buf[160];
@@ -69,9 +69,9 @@ void QuestLog::build(const AetheriaWorld& world, u64 seed) {
             q.marker = s.center;
             char line[220];
             std::snprintf(line, sizeof(line),
-                          "Unsere Vorraete sind leer. Bring mir %d %s, dann hat das Dorf wieder etwas zu brauen.",
+                          "Unsere Vorräte sind leer. Bring mir %d %s, dann hat das Dorf wieder etwas zu brauen.",
                           q.needed, g.plural);
-            q.title = std::string("Ernte fuer ") + s.name;
+            q.title = std::string("Ernte für ") + s.name;
             q.task = numbered("Sammle", q.needed, g.plural);
             q.offer = line;
             q.thanks = "Genau das haben wir gebraucht. Nimm das hier.";
@@ -90,7 +90,7 @@ void QuestLog::build(const AetheriaWorld& world, u64 seed) {
             q.xp = 95 + q.needed * 10;
             q.gold = 30 + q.needed * 7;
             q.marker = s.center;
-            q.title = "Ungebetene Gaeste";
+            q.title = "Ungebetene Gäste";
             q.task = numbered("Vertreibe", q.needed, kSpecies[q.target]);
             q.offer = std::string("Seit Tagen streifen ") + kSpecies[q.target] +
                       " um unsere Felder. Zeig ihnen, dass hier Menschen leben.";
@@ -117,7 +117,7 @@ void QuestLog::build(const AetheriaWorld& world, u64 seed) {
             q.title = std::string("Botengang nach ") + d.name;
             q.task = std::string("Bring das Siegel nach ") + d.name;
             q.offer = std::string("Dieses Siegel muss nach ") + d.name +
-                      ". Der Weg ist weit, aber du siehst aus, als kaemst du herum.";
+                      ". Der Weg ist weit, aber du siehst aus, als kämst du herum.";
             q.thanks = "Das Siegel ist angekommen. Du bist schnell.";
             quests.push_back(q);
         }
@@ -145,7 +145,7 @@ void QuestLog::build(const AetheriaWorld& world, u64 seed) {
             q.title = std::string("Was bei ") + lm.name + " liegt";
             q.task = std::string("Untersuche ") + lm.name;
             q.offer = std::string("Niemand geht mehr zu ") + lm.name +
-                      ". Sieh dir an, was dort steht, und komm zurueck.";
+                      ". Sieh dir an, was dort steht, und komm zurück.";
             q.thanks = "Also steht es noch. Gut zu wissen.";
             quests.push_back(q);
         }
@@ -192,6 +192,15 @@ void QuestLog::accept(int index) {
     if (q.state != QUEST_OFFERED) return;
     q.state = QUEST_ACTIVE;
     if (tracked < 0) tracked = index;
+}
+
+void QuestLog::restore(int index, int state, int progress) {
+    if (index < 0 || index >= (int)quests.size()) return;
+    Quest& q = quests[(size_t)index];
+    if (q.state == QUEST_DONE) completed--;
+    q.state = clampi(state, QUEST_HIDDEN, QUEST_DONE);
+    q.progress = clampi(progress, 0, q.needed);
+    if (q.state == QUEST_DONE) completed++;
 }
 
 bool QuestLog::complete(int index) {
@@ -271,7 +280,7 @@ std::vector<std::string> QuestLog::journalLines() const {
     std::vector<std::string> out;
     char buf[220];
 
-    out.push_back("#LAEUFT GERADE");
+    out.push_back("#LÄUFT GERADE");
     int shown = 0;
     for (int i = 0; i < (int)quests.size(); i++) {
         const Quest& q = quests[(size_t)i];
@@ -297,7 +306,7 @@ std::vector<std::string> QuestLog::journalLines() const {
     }
     if (shown == 0) {
         out.push_back("  Noch nichts angenommen.");
-        out.push_back("  Bewohner mit ! geben Auftraege.");
+        out.push_back("  Bewohner mit ! geben Aufträge.");
         out.push_back("");
     }
 
@@ -311,7 +320,7 @@ std::vector<std::string> QuestLog::journalLines() const {
         out.push_back(buf);
         if (++avail >= 4) break;
     }
-    if (avail == 0) out.push_back("  Finde weitere Doerfer.");
+    if (avail == 0) out.push_back("  Finde weitere Dörfer.");
 
     out.push_back("");
     std::snprintf(buf, sizeof(buf), "#ERLEDIGT   %d", completed);

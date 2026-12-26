@@ -387,8 +387,33 @@ void MeshBuilder::buildTangents() {
     }
 }
 
+void MeshBuilder::zusammenlegen() {
+    std::vector<SubMesh> neu;
+    std::vector<u32> folge;
+    folge.reserve(inds.size());
+    std::vector<char> fertig(subs.size(), 0);
+    for (size_t i = 0; i < subs.size(); i++) {
+        if (fertig[i]) continue;
+        SubMesh s = subs[i];
+        s.indexOffset = (u32)folge.size();
+        s.indexCount = 0;
+        s.bounds = AABB();
+        for (size_t k = i; k < subs.size(); k++) {
+            if (fertig[k] || subs[k].material != s.material) continue;
+            fertig[k] = 1;
+            folge.insert(folge.end(), inds.begin() + subs[k].indexOffset, inds.begin() + subs[k].indexOffset + subs[k].indexCount);
+            s.indexCount += subs[k].indexCount;
+            s.bounds.expand(subs[k].bounds);
+        }
+        neu.push_back(s);
+    }
+    inds.swap(folge);
+    subs.swap(neu);
+}
+
 void MeshBuilder::build(Mesh& out) {
     finishSubMesh();
+    if (mehrere) zusammenlegen();
     buildTangents();
     out.upload(verts, inds, subs);
 }

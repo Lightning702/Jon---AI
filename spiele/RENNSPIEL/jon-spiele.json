@@ -1,0 +1,16 @@
+{
+  "sammlung": "Spiele anderer Entwickler",
+  "herausgeber": "Kodub",
+  "spiele": [
+    {
+      "id": "rennspiel",
+      "titel": "Rennspiel",
+      "typ": "link",
+      "url": "https://www.kodub.com/apps/polytrack",
+      "genre": "PolyTrack von Kodub",
+      "icon": "🚗",
+      "kurz": "Nicht von FelWorks: Das ist PolyTrack von Kodub.",
+      "beschreibung": "Dieses Spiel ist nicht von FelWorks und gehoert nicht zu Jon. PolyTrack ist ein Spiel von Kodub. Ein Klick auf Oeffnen bringt dich zur offiziellen Seite https://www.kodub.com/apps/polytrack, dort spielst du das echte Spiel."
+    }
+  ]
+}

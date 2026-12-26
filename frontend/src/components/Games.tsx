@@ -12,7 +12,7 @@ import {
 } from "../lib/api";
 import { istPremium, usePremium } from "../lib/premium";
 
-const FREIE_SPIELE = new Set(["blockwelt"]);
+const FREIE_SPIELE = new Set(["blockwelt", "rennspiel"]);
 
 const STATUS_TEXT: Record<SpielStatus, string> = {
   bereit: "bereit",
@@ -79,13 +79,37 @@ export default function Games({ onClose, fokus }: { onClose: () => void; fokus?:
   const notiz = (id: string, text: string) => setMeldungen((m) => ({ ...m, [id]: text }));
   const problem = (id: string, text: string) => setFehlerJeSpiel((m) => ({ ...m, [id]: text }));
 
-  const fuehreAus = async (spiel: Spiel, aktion: () => Promise<{ hinweis?: string; typ?: string; pfad?: string }>) => {
+  const fuehreAus = async (
+    spiel: Spiel,
+    aktion: () => Promise<{ hinweis?: string; typ?: string; pfad?: string; url?: string }>
+  ) => {
     setBusy(spiel.id);
     problem(spiel.id, "");
     notiz(spiel.id, "");
     try {
       const res = await aktion();
-      if (res.typ === "web" && res.pfad) {
+      if (res.typ === "link" && res.url) {
+        const fenster = window.open(res.url, "_blank");
+        if (fenster) fenster.opener = null;
+        notiz(
+          spiel.id,
+          fenster || imDesktop
+            ? "Die offizielle Seite von Kodub ist jetzt im Browser offen."
+            : "Der Browser hat das neue Fenster blockiert — bitte Pop-ups für Jon erlauben."
+        );
+      } else if (res.typ === "dienst" && res.url) {
+        const hier = ["127.0.0.1", "localhost", "[::1]", ""].includes(window.location.hostname);
+        const fenster = imDesktop || hier ? window.open(res.url, "_blank") : null;
+        if (fenster) fenster.opener = null;
+        notiz(
+          spiel.id,
+          fenster || imDesktop
+            ? `${spiel.titel} läuft jetzt in einem eigenen Fenster.`
+            : hier
+              ? "Der Browser hat das neue Fenster blockiert — bitte Pop-ups für Jon erlauben."
+              : `${spiel.titel} lässt sich nur direkt am PC spielen, auf dem Jon läuft.`
+        );
+      } else if (res.typ === "web" && res.pfad) {
         const fenster = window.open(spielSeitenUrl(res.pfad), "_blank", "noopener");
         notiz(
           spiel.id,
@@ -198,7 +222,7 @@ export default function Games({ onClose, fokus }: { onClose: () => void; fokus?:
               disabled={arbeitet || spiel.status === "baut"}
               className="flex-1 py-2 rounded-xl border border-gold/40 bg-gold/15 text-gold text-[12.5px] font-semibold hover:bg-gold/25 disabled:opacity-35 disabled:hover:bg-gold/15 transition"
             >
-              {arbeitet ? "…" : spiel.status === "laeuft" ? "Nochmal starten" : "Starten"}
+              {arbeitet ? "…" : spiel.typ === "link" ? "Öffnen" : spiel.status === "laeuft" ? (spiel.typ === "dienst" ? "Weiterspielen" : "Nochmal starten") : "Starten"}
             </button>
             {zeigeBauen && (
               <button
@@ -209,7 +233,7 @@ export default function Games({ onClose, fokus }: { onClose: () => void; fokus?:
                 Bauen
               </button>
             )}
-            {spiel.status === "laeuft" && spiel.typ === "nativ" && (
+            {spiel.status === "laeuft" && (spiel.typ === "nativ" || spiel.typ === "dienst") && (
               <button
                 onClick={() => fuehreAus(spiel, () => stopSpiel(spiel.id))}
                 disabled={arbeitet}

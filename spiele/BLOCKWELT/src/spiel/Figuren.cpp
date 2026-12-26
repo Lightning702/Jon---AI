@@ -17,7 +17,7 @@ const char* bauwerkName(Bauwerk werk) {
     switch (werk) {
         case Bauwerk::Haus: return "Haus";
         case Bauwerk::Turm: return "Turm";
-        case Bauwerk::Bruecke: return "Bruecke";
+        case Bauwerk::Bruecke: return "Brücke";
         case Bauwerk::Baum: return "Baum";
         case Bauwerk::Leuchtfeuer: return "Leuchtfeuer";
     }
@@ -39,12 +39,12 @@ Vec3 Spieler::blick() const {
 }
 
 void Spieler::umsehen(float dx, float dy) {
-    gier -= dx * 0.0032f;
-    neig = klemme(neig - dy * 0.0032f, -1.52f, 1.52f);
+    gier -= dx * 0.0013f * mausfaktor;
+    neig = klemme(neig - dy * 0.0013f * mausfaktor, -1.52f, 1.52f);
 }
 
 void Spieler::springen() {
-    if (amBoden || schwimmt) fahrt.y = schwimmt ? 4.4f : 8.1f;
+    if (amBoden || schwimmt) fahrt.y = schwimmt ? 4.4f : kraft;
 }
 
 bool Spieler::trifft(const Welt& welt, Vec3 pruefOrt) const {
@@ -88,11 +88,14 @@ void Spieler::schritt(float dt, const Welt& welt, Fenster& fenster, bool eingabe
     schwimmt = istFluessig(kopfBlock);
 
     float tempo = fenster.taste(VK_SHIFT) ? 8.6f : 5.0f;
+    tempo *= lauf;
     if (schwimmt) tempo *= 0.55f;
     if (fliegt) tempo *= fenster.taste(VK_SHIFT) ? 2.4f : 1.7f;
 
     fahrt.x = wunsch.x * tempo;
     fahrt.z = wunsch.z * tempo;
+
+    if (eingabeAn && !fliegt && fenster.taste(VK_SPACE)) springen();
 
     if (fliegt) {
         float steig = 0.0f;
@@ -123,12 +126,6 @@ void Spieler::schritt(float dt, const Welt& welt, Fenster& fenster, bool eingabe
         versuch.y = hochRunter.y;
     }
 
-    if (!fliegt && amBoden) {
-        Vec3 stufe = versuch;
-        stufe.y += 0.02f;
-        (void)stufe;
-    }
-
     ort = versuch;
     if (ort.y < -8.0f) {
         ort.y = static_cast<float>(HOEHE - 10);
@@ -140,24 +137,24 @@ void MiniJon::erstellen() {
     Bauer bauer;
     Vec3 dunkel(0.06f, 0.06f, 0.08f);
     Vec3 gold(0.83f, 0.69f, 0.22f);
-    bauer.kugel(Vec3(0.0f, 0.0f, 0.0f), Vec3(0.34f, 0.34f, 0.34f), dunkel, 10, 14, 0.2f);
-    for (int i = 0; i < 30; ++i) {
-        float w0 = static_cast<float>(i) / 30.0f * TAU;
-        float w1 = static_cast<float>(i + 1) / 30.0f * TAU;
+    bauer.kugel(Vec3(0.0f, 0.0f, 0.0f), Vec3(0.34f, 0.34f, 0.34f), dunkel, 24, 36, 0.9f);
+    for (int i = 0; i < 64; ++i) {
+        float w0 = static_cast<float>(i) / 64.0f * TAU;
+        float w1 = static_cast<float>(i + 1) / 64.0f * TAU;
         Vec3 a(std::cos(w0) * 0.35f, std::sin(w0) * 0.35f, 0.0f);
         Vec3 b(std::cos(w1) * 0.35f, std::sin(w1) * 0.35f, 0.0f);
         bauer.band(a, b, 0.05f, 0.05f, gold);
     }
     for (float sx : {-1.0f, 1.0f}) {
-        bauer.kugel(Vec3(sx * 0.12f, 0.05f, -0.3f), Vec3(0.055f, 0.07f, 0.04f), gold, 6, 8, 0.6f);
+        bauer.kugel(Vec3(sx * 0.12f, 0.05f, -0.3f), Vec3(0.055f, 0.07f, 0.04f), gold, 14, 18, -1.0f);
         bauer.kugel(Vec3(sx * 0.108f, 0.072f, -0.325f), Vec3(0.02f, 0.02f, 0.015f),
-                    Vec3(1.0f, 1.0f, 1.0f), 4, 6);
+                    Vec3(1.0f, 1.0f, 1.0f), 8, 10, -1.0f);
     }
     for (int i = 0; i < 7; ++i) {
         float t = static_cast<float>(i) / 6.0f;
         float x = mische(-0.12f, 0.12f, t);
         float y = -0.1f - std::sin(t * PI) * 0.06f;
-        bauer.kugel(Vec3(x, y, -0.31f), Vec3(0.026f, 0.026f, 0.02f), gold, 4, 6);
+        bauer.kugel(Vec3(x, y, -0.31f), Vec3(0.026f, 0.026f, 0.02f), gold, 8, 10, -1.0f);
     }
     netz.hochladen(bauer);
 }
@@ -263,7 +260,7 @@ void MiniJon::auftrag(Bauwerk werk, Welt& welt, Vec3 spieler, float gierung) {
     planFuer(werk, welt, mx, my, mz);
     ziel = Vec3(static_cast<float>(mx) + 0.5f, static_cast<float>(my) + 1.6f,
                 static_cast<float>(mz) + 4.5f);
-    sagt = std::string("Ich baue dir ein ") + bauwerkName(werk);
+    sagt = std::string(werk == Bauwerk::Haus || werk == Bauwerk::Leuchtfeuer ? "Ich baue dir ein " : (werk == Bauwerk::Bruecke ? "Ich baue dir eine " : "Ich baue dir einen ")) + bauwerkName(werk);
     sagtZeit = 3.4f;
     legeUhr = 0.0f;
 }
@@ -283,8 +280,10 @@ void MiniJon::schritt(float dt, Welt& welt, Vec3 spieler, float spielerGierung) 
     if (weite > 0.05f) {
         float tempo = klemme(weite * 3.4f, 0.6f, plan.empty() ? 9.0f : 14.0f);
         stelle += nach * (1.0f / weite) * (tempo * dt);
-        if (weite > 0.4f) richtung += winkelDifferenz(richtung, std::atan2(nach.x, nach.z)) *
-                                      klemme(dt * 6.0f, 0.0f, 1.0f);
+    }
+    Vec3 schau = plan.empty() ? spieler + Vec3(0.0f, 1.5f, 0.0f) - stelle : ziel - Vec3(0.0f, 2.2f, 0.0f) - stelle;
+    if (schau.x * schau.x + schau.z * schau.z > 0.09f) {
+        richtung += winkelDifferenz(richtung, std::atan2(-schau.x, -schau.z)) * klemme(dt * 6.0f, 0.0f, 1.0f);
     }
 
     if (plan.empty()) return;
@@ -295,23 +294,22 @@ void MiniJon::schritt(float dt, Welt& welt, Vec3 spieler, float spielerGierung) 
     Bauschritt schrittDaten = plan.front();
     plan.erase(plan.begin());
     welt.setzeBlock(schrittDaten.x, schrittDaten.y, schrittDaten.z, schrittDaten.block);
+    letzter = schrittDaten;
     eben = true;
     ziel = Vec3(static_cast<float>(schrittDaten.x) + 0.5f, static_cast<float>(schrittDaten.y) + 2.2f,
                 static_cast<float>(schrittDaten.z) + 0.5f);
     if (plan.empty()) {
-        sagt = "Fertig! Gefaellt es dir?";
+        sagt = "Fertig! Gefällt es dir?";
         sagtZeit = 4.0f;
     }
 }
 
-void MiniJon::zeichnen(Maler& maler, float zeit) const {
+void MiniJon::zeichnen(Lichtmaler& maler, float zeit) const {
     float schweben = std::sin(zeit * 1.9f + takt) * 0.08f;
     Mat4 modell = verschiebung(stelle + Vec3(0.0f, schweben, 0.0f)) * drehungY(richtung) *
                   drehungZ(std::sin(zeit * 1.3f) * 0.06f);
     maler.modell(modell);
-    maler.leuchten(0.22f);
     maler.zeichnen(netz);
-    maler.leuchten(0.0f);
     maler.modell(einheit());
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../render/Mesh.h"
+#include "../render/Modell.h"
 #include "../render/Material.h"
 #include "../render/Renderer.h"
 #include "../core/Random.h"
@@ -52,18 +53,21 @@ struct HumanAppearance {
     float build = 1.0f;
     bool hasHair = true;
     bool female = false;
+    int variant = -1;
 };
 
 class HumanRig {
 public:
     void build();
     void destroy();
+    bool loadModels(const ModellBuch& book, const std::vector<std::string>& names);
+    int modelCount() const { return (int)looks.size() / PART_COUNT; }
     const Mesh& part(int index) const { return parts[index < 0 || index >= PART_COUNT ? 0 : index]; }
-    const em::AABB& partBounds(int index) const { return bounds[index < 0 || index >= PART_COUNT ? 0 : index]; }
+    const Mesh& modelPart(int variant, int index) const;
 
 private:
     Mesh parts[PART_COUNT];
-    em::AABB bounds[PART_COUNT];
+    std::vector<Ref<Mesh>> looks;
 };
 
 class HumanInstance {
@@ -82,6 +86,7 @@ public:
 
     int pose() const { return currentPose; }
     const HumanAppearance& appearance() const { return look; }
+    void setVariant(int v) { look.variant = v; }
     em::AABB worldBounds() const;
     em::Vec3 headPosition() const;
     float animationPhase() const { return phase; }

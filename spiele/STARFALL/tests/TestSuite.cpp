@@ -3,6 +3,8 @@
 #include "../src/engine/math/Scalar.hpp"
 #include "../src/engine/render/QualitySettings.hpp"
 #include "../src/sim/BlackHoleModel.hpp"
+#include "../src/sim/Research.hpp"
+#include "../src/sim/StarInfall.hpp"
 
 #include <cstdio>
 #include <string>
@@ -266,6 +268,60 @@ void testQuality() {
     check(fixedController.preset() == QualityPreset::Sparmodus, "Sparmodus ist die unterste Stufe");
 }
 
+void testStarInfall() {
+    std::printf("Sternensturz\n");
+    StarInfall star;
+    check(!star.active(), "Ohne Start gibt es keinen Stern");
+    star.launch(DVec3(30.0, 3.0, 0.0), 1.0);
+    check(star.active() && !star.torn(), "Der Stern startet unversehrt");
+    const f64 before = star.stretch();
+    f64 widest = before;
+    f64 strongest = 0.0;
+    f64 passed = 0.0;
+    while (star.active() && passed < 1600.0) {
+        star.update(1.0, 1.44);
+        widest = maxValue(widest, star.active() ? star.stretch() : 0.0);
+        strongest = maxValue(strongest, star.flare());
+        passed += 1.0;
+    }
+    check(star.torn(), "Die Gezeiten zerreissen den Stern");
+    check(widest > before * 3.0, "Der Stern wird mindestens dreifach gestreckt");
+    check(star.swallowedCount() >= 6, "Das Loch verschluckt einen grossen Teil");
+    check(strongest > 0.3, "Das Verschlucken laesst die Scheibe aufleuchten");
+    check(!star.active(), "Der Sturz endet von selbst");
+    star.launch(DVec3(0.0, 40.0, 0.0), 1.0);
+    star.update(5.0, 1.44);
+    check(std::isfinite(star.center().x) && star.boundingRadius() > 0.0, "Start genau ueber dem Pol bleibt gueltig");
+}
+
+void testResearch() {
+    std::printf("Forschung\n");
+    Research research;
+    check(Research::goals().size() == 12, "Zwoelf Forschungsziele");
+    ResearchState state;
+    state.inclinationDegrees = 80.0;
+    check(research.examine(state, 5.0) < 0, "Zu Beginn ist nichts geloest");
+    state.radiusRadii = 12.0;
+    check(research.examine(state, 0.2) < 0, "Ein kurzer Blick reicht nicht");
+    check(research.examine(state, 2.0) == 0, "Annaeherung wird erkannt");
+    check(research.examine(state, 2.0) < 0, "Ein Ziel zaehlt nur einmal");
+    state.starTorn = true;
+    state.starSwallowed = 4;
+    check(research.examine(state, 0.01) == 1, "Sternensturz wird erkannt");
+    state.timeDilation = BlackHoleModel::gravitationalTimeDilation(2.6);
+    check(research.examine(state, 2.0) == 4, "Halbe Uhr wird erkannt");
+    for (u32 index = 1; index < 6; ++index) {
+        state.presetIndex = index;
+        research.examine(state, 0.01);
+    }
+    check(research.solved(10), "Alle sechs Objekte besucht");
+    Research copy;
+    copy.restore(research.serialize());
+    check(copy.solvedCount() == research.solvedCount() && copy.solved(4), "Spielstand bleibt erhalten");
+    copy.restore("geloest unsinn\nkaputt");
+    check(copy.solvedCount() == research.solvedCount(), "Kaputter Spielstand schadet nicht");
+}
+
 }
 
 int runTestSuite() {
@@ -281,6 +337,8 @@ int runTestSuite() {
     testObserver();
     testPresets();
     testQuality();
+    testStarInfall();
+    testResearch();
 
     std::printf("\n%u Pruefungen bestanden, %u fehlgeschlagen\n", checksPassed, checksFailed);
     return static_cast<int>(checksFailed);

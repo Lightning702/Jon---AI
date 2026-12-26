@@ -53,6 +53,7 @@ public:
     void shutdown();
     void open(u64 seed);
     void beginRun();
+    int selfTest();
     bool active() const { return running; }
     void stop() { running = false; }
 
@@ -95,6 +96,19 @@ private:
     int menuItemCount() const;
     const char* menuItemLabel(int index) const;
     void refreshObjective();
+    void startRun();
+    void saveRun();
+    bool loadRun();
+    bool hasSave() const;
+    int lightCount() const;
+    int lightNeeded() const;
+    int lightShrine() const;
+    bool atLightShrine() const;
+    void returnLight();
+    int nextUpgrade() const;
+    int upgradePrice(int index) const;
+    std::string shopPrompt() const;
+    bool buyUpgrade();
     void updateCoop(float dt, float time);
     void pushCoopState();
     void applyCoopEvents();
@@ -108,6 +122,7 @@ private:
 
     echo::CoopSession coop;
     echo::CoopMenu coopMenu;
+    echo::ModellBuch book;
     echo::HumanRig coopRig;
     float coopSyncTimer = 0.0f;
     float coopSaveTimer = 0.0f;
@@ -142,6 +157,14 @@ private:
     bool mapOpen = false;
     bool worldReady = false;
     bool runStarted = false;
+    bool savedRun = false;
+    bool confirmNew = false;
+    bool lightReturned = false;
+    u64 worldSeedValue = 0;
+    float saveTimer = 25.0f;
+    int upgrades[3] = { 0, 0, 0 };
+    bool hoverStall = false;
+    bool hoverShrine = false;
 
     int screen = AETH_MENU;
     int menuIndex = 0;

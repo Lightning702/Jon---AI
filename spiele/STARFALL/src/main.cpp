@@ -25,6 +25,11 @@ SimulationOptions parseOptions(const CommandLine& commandLine) {
     options.startInclination = commandLine.number("neigung", 0.0);
     options.targetFramesPerSecond = commandLine.number("zielfps", options.targetFramesPerSecond);
     options.screenshotPath = commandLine.text("shot", "");
+    options.startFrozen = commandLine.flag("anhalten", false);
+    options.strictPhysics = commandLine.flag("streng", false);
+    options.startTime = commandLine.number("zeit", 0.0);
+    options.starAge = commandLine.number("stern", 0.0);
+    options.fixedStep = commandLine.number("schritt", 0.0);
 
     QualityPreset preset = QualityPreset::Count;
     if (commandLine.has("grafik")) preset = QualitySettings::presetFromText(commandLine.text("grafik", ""), preset);

@@ -52,6 +52,16 @@ enum SoundId {
     SFX_SLAM_HIT,
     SFX_BREATH_CLOSE,
     SFX_BONE_CRACK,
+    SFX_PHONE_RING,
+    SFX_THUNDER,
+    SFX_CAR_FAIL,
+    SFX_CAR_RUN,
+    SFX_GENERATOR,
+    SFX_ALARM,
+    SFX_LAUGH,
+    SFX_RAIN,
+    SFX_FUSE,
+    SFX_LULLABY,
     SFX_COUNT
 };
 
