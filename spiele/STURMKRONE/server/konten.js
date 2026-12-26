@@ -3,6 +3,8 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WAREN, WARE, STARTAUSRUESTUNG, tagesangebote, tagesaufgaben, tag, INSEL, inselstand } from '../gemeinsam/katalog.js';
+import { EP_AUFGABE, epVon, stufeVon, imPass } from '../gemeinsam/spielpass.js';
+import { Angebot } from './angebot.js';
 
 const kdf = promisify(scrypt);
 const hash = (t) => createHash('sha256').update(t).digest('hex');
@@ -24,6 +26,7 @@ export class Speicher {
       try { const k = JSON.parse(z); this.konten.set(k.id, k); } catch { break; }
     }
     for (const k of this.konten.values()) {
+      for (const w of WAREN) if (w.start && !k.besitz.includes(w.id)) k.besitz.push(w.id);
       for (const t of k.tokens) this.tokens.set(t, k.id);
       if (k.pass) this.namen.set(k.name.toLowerCase(), k.id);
     }
@@ -49,6 +52,7 @@ export class Speicher {
 export class Konten {
   constructor(ordner) {
     this.s = new Speicher(ordner);
+    this.angebot = new Angebot(ordner);
     this.codeDatei = path.join(ordner, 'entwickler-code.txt');
     if (!fs.existsSync(this.codeDatei)) fs.writeFileSync(this.codeDatei, randomBytes(9).toString('base64url') + '\n', { mode: 0o600 });
     this.fehl = new Map();
@@ -151,14 +155,59 @@ export class Konten {
     this.s.sichern(k);
   }
 
+  angebote() {
+    return tagesangebote(tag(), (w) => this.angebot.verkauft(w.id));
+  }
+
   preis(id) {
-    return tagesangebote().find((a) => a.id === id)?.preis ?? WARE[id].preis;
+    return this.angebote().find((a) => a.id === id)?.preis ?? WARE[id].preis;
+  }
+
+  passStand(k) {
+    const { saison } = this.angebot.pass;
+    if (k.spielpass?.saison !== saison) k.spielpass = { saison, ep: 0, da: false, punkte: [] };
+    return k.spielpass;
+  }
+
+  belohnen(k) {
+    const s = this.passStand(k), neu = [];
+    if (!s.da) return neu;
+    this.angebot.pass.stufen.slice(0, stufeVon(s.ep)).forEach((w, i) => {
+      if (typeof w === 'number') {
+        if (!s.punkte.includes(i)) { s.punkte.push(i); k.punkte += w; neu.push({ stufe: i + 1, punkte: w }); }
+      } else if (w && !k.besitz.includes(w)) { k.besitz.push(w); neu.push({ stufe: i + 1, id: w }); }
+    });
+    return neu;
+  }
+
+  passKaufen(k) {
+    const p = this.angebot.pass, s = this.passStand(k), preis = k.entwickler ? 0 : p.preis;
+    if (s.da) throw new Error('Den Spielpass hast du schon.');
+    if (!p.an) throw new Error('Gerade wird kein Spielpass verkauft.');
+    if (k.punkte < preis) throw new Error(`Dir fehlen ${preis - k.punkte} Punkte.`);
+    k.punkte -= preis;
+    s.da = true;
+    const neu = this.belohnen(k);
+    this.s.sichern(k);
+    return neu;
+  }
+
+  passSammeln(k, ep) {
+    const s = this.passStand(k), vorher = stufeVon(s.ep);
+    s.ep += ep;
+    return { plus: ep, ep: s.ep, vorher, stufe: stufeVon(s.ep), da: s.da, an: this.angebot.pass.an, neu: this.belohnen(k) };
+  }
+
+  angebotAendern(k, m) {
+    if (!k.entwickler) throw new Error('Nur für das Entwicklerkonto.');
+    this.angebot.aendern(m);
   }
 
   kaufen(k, id) {
     const w = Object.hasOwn(WARE, id) && WARE[id];
     if (!w) throw new Error('Diesen Artikel gibt es nicht.');
     if (k.besitz.includes(id)) throw new Error('Gehört dir schon.');
+    if (!k.entwickler && !this.angebot.verkauft(id)) throw new Error(imPass(this.angebot, id) >= 0 ? 'Das gibt es nur im Spielpass.' : 'Das ist gerade nicht im Item-Shop.');
     const p = k.entwickler ? 0 : this.preis(id);
     if (k.punkte < p) throw new Error(`Dir fehlen ${p - k.punkte} Punkte.`);
     k.punkte -= p;
@@ -214,6 +263,7 @@ export class Konten {
   match(k, e) {
     const s = k.stat;
     const lohn = [];
+    let pass = null;
     if (e.modus !== 'uebung') {
       k.punkte += e.punkte;
       s.matches++;
@@ -230,14 +280,16 @@ export class Konten {
         a.stand[t.id] = Math.min(t.ziel, Math.round((a.stand[t.id] || 0) + (plus[t.wert] || 0)));
         if (a.stand[t.id] >= t.ziel && !a.fertig.includes(t.id)) { a.fertig.push(t.id); k.punkte += t.lohn; lohn.push(t); }
       }
+      pass = this.passSammeln(k, epVon(e) + lohn.filter((t) => !t.insel).length * EP_AUFGABE);
       k.verlauf = [{ zeit: Date.now(), platz: e.platz, aus: e.ausschaltungen, punkte: e.punkte, modus: e.modus }, ...k.verlauf].slice(0, 15);
     }
     this.s.sichern(k);
-    return lohn;
+    return { lohn, pass };
   }
 
   sicht(k) {
-    const a = this.heute(k);
-    return { e: 'konto', name: k.name, gesichert: !!k.pass, entwickler: k.entwickler, punkte: k.punkte, besitz: k.besitz, ausruestung: k.ausruestung, sets: k.sets, stat: k.stat, verlauf: k.verlauf, angebote: tagesangebote(), aufgaben: tagesaufgaben().map((t) => ({ ...t, stand: a.stand[t.id] || 0, fertig: a.fertig.includes(t.id) })), bis: (tag() + 1) * 86400000 - Date.now() };
+    if (this.belohnen(k).length) this.s.sichern(k);
+    const a = this.heute(k), { nicht, pass } = this.angebot.sicht(), { ep, da } = this.passStand(k);
+    return { e: 'konto', nicht, pass: { ...pass, ep, da }, fuerAlle: k.entwickler && this.angebot.fuerAlle, name: k.name, gesichert: !!k.pass, entwickler: k.entwickler, punkte: k.punkte, besitz: k.besitz, ausruestung: k.ausruestung, sets: k.sets, stat: k.stat, verlauf: k.verlauf, angebote: this.angebote(), aufgaben: tagesaufgaben().map((t) => ({ ...t, stand: a.stand[t.id] || 0, fertig: a.fertig.includes(t.id) })), bis: (tag() + 1) * 86400000 - Date.now() };
   }
 }

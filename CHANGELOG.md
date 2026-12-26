@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an Jon.
 
+## [4.67.1] — 2026-12-26
+
+### STURMKRONE: Spielpass, Entwicklerbereich und Bots, die bauen
+
+- **Spielpass:** 30 Stufen für 1000 Punkte, die man im Spiel verdient, ganz ohne echtes Geld. Alle fünf Stufen gibt es einen exklusiven Skin: Donnerfuchs, Wolkenpilotin, Kristallwächter, Nachtrabe, Smaragddrache und zum Schluss den Sturmkaiser. Dazwischen liegen Emotes, vier Fahrzeuge, Spitzhacken, Gleiter, Rückenteile, Schuhe, Waffenlacke, ein Landeeffekt, eine Siegesanimation und Punkte. Nichts davon steht im Item-Shop. Aufsteigen kannst du schon vor dem Kauf, das Erspielte bekommst du dann sofort.
+- **Entwicklerbereich:** Wer den Entwicklercode einlöst, legt Artikel mit einem Klick in den Item-Shop oder nimmt sie heraus, belegt jede Stufe des Spielpasses, ändert Name und Preis und startet eine neue Saison.
+- **Inventar und Fadenkreuz:** Nach einem Match konnten beide im nächsten Match fehlen. Behoben.
+- **Fadenkreuz für Pumpen:** Pumpen zielen mit einem hohlen Viereck, dessen Mitte frei bleibt. Die übrigen Waffen behalten ihr Fadenkreuz.
+- **Bearbeiten mit einem Druck:** Einmal G, Felder auswählen, loslassen, fertig. Wer lieber mit G bestätigt, stellt das in den Einstellungen um.
+- **Hochbauen:** Im Sprung lässt sich die nächste Treppe direkt unter dir setzen, ohne die alte vorher zu verlassen.
+- **Bots:** Sie landen und laufen weiter auseinander, bauen Wände, Treppen und Türme und mauern sich zum Heilen ein.
+- **Freie Sicht:** Beim Absprung siehst du die ganze Insel. Lila wird die Sicht nur noch dort, wo der Sturm wirklich schadet, und Laub direkt vor der Kamera löst sich auf.
+- **Rückenteile** stehen im Shop und in der Vorschau richtig herum.
+
 ## [4.66.9] — 2026-12-26
 
 ### STURMKRONE, ein neues ECHO und alle Spiele überarbeitet

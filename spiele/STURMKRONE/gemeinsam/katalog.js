@@ -61,6 +61,7 @@ export function beuteZiehen(z, truhe, edel, glueck = 1) {
 
 const PREIS = [300, 500, 800, 1200, 1800, 2600];
 const o = (id, name, stufe, art, mehr = {}) => ({ id, name, stufe, art, preis: PREIS[stufe], ...mehr });
+const x = (id, name, stufe, art, mehr = {}) => o(id, name, stufe, art, { exklusiv: true, ...mehr });
 export const WAREN = [
   o('rekrut', 'Rekrut Milo', 0, 'outfit', { start: true }), o('rekrutin', 'Rekrutin Ida', 0, 'outfit', { start: true }),
   o('felix', 'Felix', 5, 'outfit', { gang: 'felix' }), o('felix_kapuze', 'Felix – Kapuzenpulli', 3, 'outfit', { gang: 'felix' }), o('felix_gamer', 'Felix – Zockernacht', 4, 'outfit', { gang: 'felix' }), o('felix_winter', 'Felix – Wintertag', 3, 'outfit', { gang: 'felix' }),
@@ -70,6 +71,14 @@ export const WAREN = [
   o('ninja', 'Schattenninja', 3, 'outfit'), o('ritter', 'Ritter', 3, 'outfit'), o('koenig', 'König', 4, 'outfit'), o('roboter', 'Roboter R-7', 3, 'outfit'), o('pirat', 'Pirat', 2, 'outfit'), o('feuerwehr', 'Feuerwehr', 1, 'outfit'), o('agent', 'Geheimagent', 2, 'outfit'),
   o('forscherin', 'Forscherin', 1, 'outfit'), o('sportler', 'Sportler', 1, 'outfit'), o('zockerin', 'Zockerin', 2, 'outfit'), o('waldwaechterin', 'Waldwächterin', 3, 'outfit'), o('eiskrieger', 'Eiskrieger', 4, 'outfit'), o('lavakrieger', 'Lavakrieger', 4, 'outfit'), o('samurai', 'Samurai', 4, 'outfit'),
   o('rubina', 'Rubina', 3, 'outfit'), o('jaro', 'Jaro', 3, 'outfit'), o('leander', 'Leander', 2, 'outfit'), o('goldritter', 'Goldritter', 5, 'outfit'), o('knochenwacht', 'Knochenwacht', 4, 'outfit'), o('rostbart', 'Käpt’n Rostbart', 5, 'outfit'), o('sonnenklinge', 'Sonnenklinge', 5, 'outfit'),
+  x('donnerfuchs', 'Donnerfuchs', 3, 'outfit'), x('wolkenpilotin', 'Wolkenpilotin', 3, 'outfit'), x('kristallwacht', 'Kristallwächter', 4, 'outfit'), x('nachtrabe', 'Nachtrabe', 4, 'outfit'), x('smaragddrache', 'Smaragddrache', 5, 'outfit'), x('sturmkaiser', 'Sturmkaiser', 5, 'outfit'),
+  x('picke_blitz', 'Blitzspalter', 4, 'picke'), x('picke_feder', 'Federsense', 4, 'picke'), x('gleiter_doppeldecker', 'Doppeldecker', 4, 'gleiter'), x('gleiter_rabe', 'Rabenschwingen', 5, 'gleiter'),
+  x('ruck_laterne', 'Sturmlaterne', 3, 'ruecken'), x('ruck_kristallkern', 'Kristallkern', 4, 'ruecken'), x('ruck_drachenei', 'Drachenei', 5, 'ruecken'),
+  x('auto_donnerkrad', 'Donnerkrad', 4, 'fahrzeug', { wagen: 'dirtbike', form: 'donnerkrad' }), x('auto_rabenpfeil', 'Rabenpfeil', 4, 'fahrzeug', { wagen: 'sportwagen', form: 'rabenpfeil', zu: true }), x('auto_drache', 'Drachenwagen', 5, 'fahrzeug', { wagen: 'gelaende', form: 'drachenwagen', zu: true }), x('auto_kaiser', 'Kaisergleiter', 5, 'fahrzeug', { wagen: 'hover', form: 'kaisergleiter' }),
+  x('emote_blitztanz', 'Blitztanz', 3, 'emote', { dauer: 0 }), x('emote_pirouette', 'Pirouette', 3, 'emote', { dauer: 0 }), x('emote_gleitschritt', 'Gleitschritt', 4, 'emote', { dauer: 0 }), x('emote_schattenboxen', 'Schattenboxen', 3, 'emote', { dauer: 0 }), x('emote_kreisel', 'Kreisel', 4, 'emote', { dauer: 0 }), x('emote_schwebesitz', 'Schwebesitz', 5, 'emote', { dauer: 0 }),
+  x('schuh_donner', 'Donnertreter', 3, 'schuhe', { farbe: '#2f7bff', glut: 1 }), x('schuh_glut', 'Glutläufer', 4, 'schuhe', { farbe: '#ff5a1e', glut: 1 }),
+  x('lack_sturm', 'Sturmblitz', 4, 'waffenlack', { farbe: '#4fd8ff', muster: 5 }), x('lack_amethyst', 'Amethyst', 4, 'waffenlack', { farbe: '#b06bff', muster: 6 }),
+  x('land_donner', 'Donnerschlag', 5, 'landung', { farbe: '#72ecff' }), x('sieg_sturmruf', 'Sturmruf', 5, 'sieg'),
   o('picke_standard', 'Standardhacke', 0, 'picke', { start: true }), o('picke_laserhammer', 'Laserhammer', 4, 'picke'), o('picke_kristall', 'Kristallhacke', 3, 'picke'), o('picke_goldhammer', 'Goldhammer', 4, 'picke'), o('picke_drache', 'Drachenhacke', 4, 'picke'), o('picke_neonschwert', 'Neonschwert', 3, 'picke'), o('picke_feuer', 'Feuerhacke', 3, 'picke'), o('picke_eis', 'Eishacke', 2, 'picke'), o('picke_roboterarm', 'Roboterarm', 3, 'picke'), o('picke_knochen', 'Knochenhacke', 1, 'picke'), o('picke_sturmhammer', 'Sturmhammer', 5, 'picke'),
   o('gleiter_standard', 'Standardgleiter', 0, 'gleiter', { start: true }), o('gleiter_ufo', 'Ufo', 4, 'gleiter'), o('gleiter_feuerdrache', 'Feuerdrache', 5, 'gleiter'), o('gleiter_jetpack', 'Jetpack', 3, 'gleiter'), o('gleiter_rakete', 'Rakete', 3, 'gleiter'), o('gleiter_flugmotorrad', 'Flugmotorrad', 4, 'gleiter'), o('gleiter_kristall', 'Kristallgleiter', 2, 'gleiter'), o('gleiter_schwebe', 'Schwebebrett', 2, 'gleiter'),
   o('ruck_keins', 'Kein Rucksack', 0, 'ruecken', { start: true, leer: true }), o('ruck_rucksack', 'Rucksack', 0, 'ruecken', { start: true }), o('ruck_kristallfluegel', 'Kristallflügel', 4, 'ruecken'), o('ruck_lichtfluegel', 'Lichtflügel', 5, 'ruecken'), o('ruck_aeonwuerfel', 'Äonwürfel', 3, 'ruecken'), o('ruck_schild', 'Wappenschild', 2, 'ruecken'), o('ruck_gitarre', 'Gitarre', 2, 'ruecken'), o('ruck_kaetzchen', 'Kätzchen', 3, 'ruecken'), o('ruck_raketenduesen', 'Raketendüsen', 3, 'ruecken'),
@@ -104,7 +113,7 @@ export const tag = (t = Date.now()) => Math.floor(t / 86400000);
 const misch = (n) => { let a = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); a ^= a >>> 13; a = Math.imul(a, 0xc2b2ae35); return (a ^ (a >>> 16)) >>> 0; };
 const tagesauswahl = (l, n, s) => l.map((x, i) => [misch(s * 1009 + i * 7919), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
 export const tagesaufgaben = (t = tag()) => tagesauswahl(AUFGABEN, 3, t);
-export const tagesangebote = (t = tag()) => tagesauswahl(WAREN.filter((w) => !w.start), 8, t + 5).map((w, i) => ({ id: w.id, preis: Math.round((w.preis * (i < 2 ? 0.7 : 0.85)) / 10) * 10 }));
+export const tagesangebote = (t = tag(), erlaubt = (w) => !w.exklusiv) => tagesauswahl(WAREN.filter((w) => !w.start && erlaubt(w)), 8, t + 5).map((w, i) => ({ id: w.id, preis: Math.round((w.preis * (i < 2 ? 0.7 : 0.85)) / 10) * 10 }));
 export const KRONE = {
   splitter: 3, offen: 9, nachschub: 9, schmieden: 3, weite: 7, halten: 90, dauer: 900, wieder: 6,
   hilfe: [{ jaeger: 5, ab: 150, bot: 0.4 }, { jaeger: 9, ab: 95, bot: 0.65 }, { jaeger: 16, ab: 60, bot: 1 }, { jaeger: 26, ab: 35, bot: 1 }],

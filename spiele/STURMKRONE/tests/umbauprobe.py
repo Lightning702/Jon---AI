@@ -39,8 +39,9 @@ def f(g, d):
         if not g.evaluate("()=>!!krone.spiel.umbau"): b('u_' + form + '_zu'); continue
         feld(wahl[0]); g.mouse.down(); time.sleep(.2)
         for q in wahl[1:]: feld(q); time.sleep(.2)
-        g.mouse.up(); time.sleep(.1); b('u_' + form + '_1')
-        print(' wahl', g.evaluate("()=>krone.spiel.umbau?.weg")); g.keyboard.press('KeyG'); time.sleep(.35); b('u_' + form + '_2')
+        b('u_' + form + '_1'); print(' wahl', g.evaluate("()=>krone.spiel.umbau?.weg"))
+        g.mouse.up(); time.sleep(.35); b('u_' + form + '_2')
+        print(' nach dem Loslassen offen:', g.evaluate("()=>!!krone.spiel.umbau"))
         print(' danach', g.evaluate("(i)=>{const t=krone.spiel.raum.teile.get(i)?.t;return t&&[t.v,t.d,t.t]}", t['id']), 'bau', g.evaluate("()=>krone.spiel.bau"))
         g.keyboard.press('KeyQ')
         if g.evaluate("()=>!!krone.spiel.bau"): g.keyboard.press('KeyQ')

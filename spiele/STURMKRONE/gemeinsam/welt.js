@@ -438,13 +438,18 @@ export function weltBauen(saat, art = 'insel') {
     plaetze.push({ x, y: g.roh(x, zz), z: zz });
     setze('kapsel_fahrzeug', x, g.roh(x, zz), zz, 0);
   }
-  for (let i = 0; i < 34; i++) {
-    for (let v = 0; v < 30; v++) {
-      const x = z.von(-380, 380), zz = z.von(-380, 380), y = g.roh(x, zz);
-      if (y < 2 || !frei(x, zz, 1.5) || g.steil(x, zz) > 0.25) continue;
-      funde.push([x, y + 0.05, zz]);
-      break;
+  const draussen = [];
+  for (let i = 0; i < 96; i++) {
+    let b = null, bw = -1;
+    for (let v = 0; v < 24; v++) {
+      const x = z.von(-385, 385), zz = z.von(-385, 385), y = g.roh(x, zz);
+      if (y < 2 || !frei(x, zz, 1.5) || g.steil(x, zz) > 0.25 || ORTE.some((o) => o.y !== null && Math.hypot(x - o.x, zz - o.z) < o.r * 0.8)) continue;
+      const w = draussen.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[2] - zz)), 90);
+      if (w > bw) { bw = w; b = [x, y + 0.05, zz]; }
     }
+    if (!b) continue;
+    draussen.push(b);
+    if (i % 6 === 5) truhen.push({ x: b[0], y: b[1], z: b[2], d: 0, edel: false }); else funde.push(b);
   }
   const munition = [];
   for (const f of funde) if (z() < 0.22) munition.push([f[0] + 0.9, f[1], f[2]]);

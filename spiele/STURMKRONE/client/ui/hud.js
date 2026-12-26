@@ -4,6 +4,7 @@ import { WAFFEN, HEILUNG, STUFEN, MUNITION, WARE, KRONE, MODI, INSEL, inselstand
 import { HALB, ortBei } from '../../gemeinsam/welt.js';
 import { STOFFE, BAUFORM } from '../../gemeinsam/teile.js';
 import { FAHRZEUGE } from '../../gemeinsam/fahrzeuge.js';
+import { STUFENZAHL, EP_STUFE, epBis } from '../../gemeinsam/spielpass.js';
 import { NAME } from '../spiel.js';
 import { einstellungen } from '../einstellungen.js';
 import { AKTIONEN, belegung, tastenname, taste1 } from '../tasten.js';
@@ -25,8 +26,8 @@ export class Hud {
     this.s = s;
     this.m = m;
     this.alt = {};
-    this.fertig = null;
-    this.radOffen = false;
+    this.w.className = '';
+    Object.assign(this, { fertig: null, pass: null, radOffen: false, invalt: null, jagdalt: null, ort: null, zl: [], schaden: 0, streu: 0, uhr: 0, fach: undefined, ueber: undefined });
     this.w.innerHTML = `
       <div id="kompass"><div class="band"></div><i></i></div>
       <div id="oben-rechts"><div id="mini"><canvas width="230" height="230"></canvas><b id="ortsname"></b></div>
@@ -212,8 +213,9 @@ export class Hud {
     if (i) {
       const w = i.slot ? i.inv[i.slot - 1] : null, a = w && WAFFEN[w[0]], fern = a?.fern && s.zoom > 0.6;
       this.w.classList.toggle('fern', !!fern);
-      const v = Math.hypot(s.k.vx, s.k.vz), sp = a ? (a.streu * 380 * (1 - s.zoom * 0.45) + v * 1.2 + (s.k.boden ? 0 : 9)) + this.streu * 26 : 5;
-      this.stil('#kreuz', '--sp', Math.min(46, sp).toFixed(1) + 'px');
+      const v = Math.hypot(s.k.vx, s.k.vz), flinte = !!a?.kugeln, sp = flinte ? viereck(a, s, v, this.streu) : a ? (a.streu * 380 * (1 - s.zoom * 0.45) + v * 1.2 + (s.k.boden ? 0 : 9)) + this.streu * 26 : 5;
+      this.w.classList.toggle('flinte', flinte);
+      this.stil('#kreuz', '--sp', Math.min(flinte ? 150 : 46, sp).toFixed(1) + 'px');
       this.stil('#kreuz', 'display', s.k.modus === 'fuss' && !i.sitz && !fern && s.phase !== 'ende' ? 'block' : 'none');
       const l = i.la ? ['Lädt nach', i.la] : i.he ? [HEILUNG[w?.[0]]?.name || '', i.he] : null, f = $('#fortschritt', this.w);
       f.style.display = l ? 'block' : 'none';
@@ -245,7 +247,7 @@ export class Hud {
     STOFFE.forEach((x, n) => { this.text(`[data-s=${x}] b`, String(i.mat[n])); });
     this.w.classList.toggle('baut', !!s.bau);
     if (s.bau) { for (const x of this.w.querySelectorAll('#baum span')) x.classList.toggle('an', x.dataset.f === s.bau); for (const x of this.w.querySelectorAll('#stoffe span')) x.classList.toggle('an', x.dataset.s === s.baustoff); }
-    this.text('#tipp', s.umbau ? `${s.umbau.t.form === 'rampe' ? `Mit ${taste1('feuer')} den Weg nach oben ziehen · ${taste1('drehen')} dreht` : `Mit ${taste1('feuer')} Felder öffnen`} · ${taste1('bestaetigen')} bestätigt · ${taste1('zurueckbau')} setzt zurück` : s.bau ? `${taste1('setzen')} setzt · ${taste1('drehen')} dreht · ${taste1('material')} Material · ${taste1('bearbeiten')} bearbeitet · ${taste1('modus')} beendet` : s.flug?.[4] ? 'Leertaste: Abspringen' : s.k.modus === 'luft' ? (s.k.gleiter ? 'Umsehen und mit W zum Ziel steuern' : 'Leertaste öffnet den Gleiter') : i.sitz ? 'Leertaste bremst · Umschalt beschleunigt · ' + taste1('nutzen') + ' steigt aus' : '');
+    this.text('#tipp', s.umbau ? `${s.umbau.t.form === 'rampe' ? `Mit ${taste1('feuer')} den Weg nach oben ziehen · ${taste1('drehen')} dreht` : `Mit ${taste1('feuer')} Felder wählen`} · ${einstellungen().umbauLos ? 'Loslassen übernimmt' : taste1('bestaetigen') + ' bestätigt'} · ${taste1('zurueckbau')} setzt zurück` : s.bau ? `${taste1('setzen')} setzt · ${taste1('drehen')} dreht · ${taste1('material')} Material · ${taste1('bearbeiten')} bearbeitet · ${taste1('modus')} beendet` : s.flug?.[4] ? 'Leertaste: Abspringen' : s.k.modus === 'luft' ? (s.k.gleiter ? 'Umsehen und mit W zum Ziel steuern' : 'Leertaste öffnet den Gleiter') : i.sitz ? 'Leertaste bremst · Umschalt beschleunigt · ' + taste1('nutzen') + ' steigt aus' : '');
     const inv = JSON.stringify([i.slot, i.inv]);
     if (inv !== this.invalt) {
       this.invalt = inv;
@@ -404,6 +406,16 @@ export class Hud {
 
   sieg(m, ich) { this.ansage(ich ? (this.m.modus === 'duell' ? 'Duell gewonnen!' : 'Sturmkrone gewonnen!') : 'Match vorbei', ich ? (this.m.modus === 'duell' ? 'Das Duell gehört dir!' : (this.s.jagd ? 'Der Sturm weicht vor der Krone zurück' : 'Alle anderen sind raus. Die Insel gehört dir!')) : `Gewonnen: ${m.namen.join(', ')}`, ich ? 'krone' : ''); this.w.classList.add('siegt'); }
 
+  spielpass(m) { this.pass = m; }
+
+  passzeile() {
+    const p = this.pass;
+    if (!p?.plus) return '';
+    const ganz = p.stufe >= STUFENZAHL, hat = p.ep - epBis(p.stufe), auf = p.stufe > p.vorher;
+    const neu = p.neu.map((x) => (x.id ? `<li style="--s:${STUFEN[WARE[x.id].stufe].farbe}"><img src="bilder/${x.id}.webp" alt=""><b>${h(WARE[x.id].name)}</b><small>Stufe ${x.stufe}</small></li>` : `<li style="--s:${STUFEN[3].farbe}"><span>${z('punkt')}</span><b>${zahl(x.punkte)} Punkte</b><small>Stufe ${x.stufe}</small></li>`)).join('');
+    return `<div class="passlohn"><div class="kopf"><b>${z('pass')} Spielpass Stufe ${p.stufe}${auf ? ' <em>Neue Stufe!</em>' : ''}</b><span>+${zahl(p.plus)} EP</span></div><div class="epbalken"><i style="width:${ganz ? 100 : (100 * hat) / EP_STUFE}%"></i></div>${neu ? `<ul>${neu}</ul>` : ''}${!p.da && p.an && auf ? '<small>Mit dem Spielpass bekommst du dafür Belohnungen.</small>' : ''}</div>`;
+  }
+
   ergebnis(m) {
     const s = m.stat, e = $('#ergebnis', this.w);
     this.fertig = m;
@@ -413,10 +425,11 @@ export class Hud {
       if (document.pointerLockElement) document.exitPointerLock();
       e.innerHTML = `<div class="tafel ${m.platz === 1 ? 'krone' : ''}"><small>${this.m.modus === 'uebung' ? 'Übungsinsel' : 'Dein Ergebnis'}</small><h2>${m.platz === 1 ? z('krone') + ' Platz 1' : 'Platz ' + m.platz}</h2>
         <div class="werte"><span><b>${s.ausschaltungen}</b>Ausschaltungen</span><span><b>${zahl(s.schaden)}</b>Schaden</span><span><b>${s.schuesse ? Math.round((100 * s.treffer) / s.schuesse) : 0} %</b>Treffer</span>${this.s.jagd ? `<span><b>${s.splitter}</b>Splitter</span><span><b>${Math.round(s.krone)} s</b>Krone getragen</span>` : `<span><b>${s.truhen}</b>Truhen</span><span><b>${s.gebaut}</b>Gebaut</span>`}<span><b>${s.orte}</b>Orte</span></div>
-        <p class="lohn">${z('punkt')} +${zahl(s.punkte)} Punkte</p><button class="gross" data-t="nochmal">Noch ein Match</button>${m.platz > 1 ? '<button data-t="zusehen">Weiter zusehen</button>' : ''}<button data-t="raus">Zum Menü</button></div>`;
+        <p class="lohn">${z('punkt')} +${zahl(s.punkte)} Punkte</p>${this.passzeile()}<button class="gross" data-t="nochmal">Noch ein Match</button>${m.platz > 1 ? '<button data-t="zusehen">Weiter zusehen</button>' : ''}<button data-t="raus">Zum Menü</button></div>`;
       e.hidden = false;
       $('#pause', this.w).hidden = true;
     }, m.platz === 1 ? 6500 : 2200);
   }
 }
 const V = new THREE.Vector3();
+const viereck = (a, s, v, stoss) => (0.88 * innerHeight * 0.5 * Math.tan(a.streu * (1 - s.zoom * 0.45) * (1 + v * 0.1 + (s.k.boden ? 0 : 0.8) - (s.k.duck ? 0.3 : 0)) + stoss * 0.012)) / Math.tan((s.kamera.fov * Math.PI) / 360);

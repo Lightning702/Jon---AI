@@ -65,7 +65,7 @@ export class Schauraum {
       const g = art === 'fahrzeug' ? wagenBauen(w.id) : new THREE.Mesh(DINGE[art === 'waffenlack' ? 'sturmgewehr' : w.id], art === 'waffenlack' ? waffenstoff(w.id) : dingstoff());
       if (art !== 'fahrzeug') { g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox, gr = b.getSize(V), f = 1.75 / Math.max(gr.x, gr.y, gr.z), m = b.getCenter(new THREE.Vector3()); g.scale.setScalar(f); g.position.copy(m).multiplyScalar(-f); g.castShadow = true; const h = new THREE.Group(); h.add(g); h.position.y = 1.1; if (art === 'picke') h.rotation.z = -0.5; this.stueck = h; this.schwebt = true; } else { g.scale.setScalar(w.wagen === 'monstertruck' ? 0.72 : 0.84); this.stueck = g; this.schwebt = false; this.weit = 9; this.mitte.y = 0.75; g.traverse((o) => { o.castShadow = true; }); }
       this.stand.add(this.stueck);
-      if (art === 'ruecken') { this.stueck.rotation.y = Math.PI; this.umgedreht = Math.PI; } else this.umgedreht = 0;
+      this.umgedreht = art === 'ruecken' ? Math.PI : 0;
       return;
     }
     this.umgedreht = 0;

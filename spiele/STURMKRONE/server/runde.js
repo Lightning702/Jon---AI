@@ -4,10 +4,10 @@ import { Raum } from '../gemeinsam/raum.js';
 import { TEILE, BAUSTOFF, STOFFE } from '../gemeinsam/teile.js';
 import { neuerKoerper, schritt, blick, auge, kameraOrt, koerperhoehe, DT, TASTE } from '../gemeinsam/bewegung.js';
 import { erlaubt, maskeVon, maskeSetzen } from '../gemeinsam/umbau.js';
-import { bauplatz, bauschluessel, darfBauen, bauteil, nachbarn, gestuetzt } from '../gemeinsam/bauen.js';
+import { bauplatz, bauschluessel, darfBauen, bauteil, nachbarn, gestuetzt, heben, platzGueltig } from '../gemeinsam/bauen.js';
 import { FAHRZEUGE, neuesFahrzeug, fahren } from '../gemeinsam/fahrzeuge.js';
 import { WAFFEN, waffenfaktor, HEILUNG, beuteZiehen, STARTAUSRUESTUNG, WARE, WAREN, PUNKTE, MODI, ALLTAG, DUELL, HILFE } from '../gemeinsam/katalog.js';
-import { BotHirn, botname } from './bots.js';
+import { BotHirn, botname, landeplaetze } from './bots.js';
 import { Wege } from './wege.js';
 import { Kronenjagd } from './krone.js';
 
@@ -19,6 +19,7 @@ const PHASEN = [
 ];
 const KREISE = [{ warten: 90, ziehen: 60, r: 300, schaden: 1 }, { warten: 90, ziehen: 60, r: 220, schaden: 2 }, { warten: 90, ziehen: 60, r: 160, schaden: 3 }];
 const SICHT = 260;
+const BAUTEN = 420;
 const r1 = (x) => Math.round(x * 100) / 100;
 
 const brief = (p) => [p.id, p.t, p.x, p.y, p.z, p.d, p.v || 0, p.wer];
@@ -91,8 +92,8 @@ export class Runde {
   }
 
   auffuellen() {
-    const outfits = WAREN.filter((w) => w.art === 'outfit').map((w) => w.id);
-    const aus = (art) => this.z.aus(WAREN.filter((w) => w.art === art)).id;
+    const outfits = WAREN.filter((w) => w.art === 'outfit' && !w.exklusiv).map((w) => w.id);
+    const aus = (art) => this.z.aus(WAREN.filter((w) => w.art === art && !w.exklusiv)).id;
     while (this.alle.length < this.plaetze) {
       this.beitreten({ name: botname(this.z, this.alle.length), bot: true, kosmetik: { outfit: this.z() < 0.45 ? this.z.aus(ALLTAG) : this.z.aus(outfits), picke: aus('picke'), gleiter: aus('gleiter'), ruecken: aus('ruecken'), fahrzeug: aus('fahrzeug'), landung: aus('landung'), emotes: ['emote_jubel', aus('emote')] } });
     }
@@ -116,6 +117,7 @@ export class Runde {
     this.phase = 'flug';
     this.zeit = 0;
     this.krone?.start();
+    landeplaetze(this);
     if (this.modus === 'schnell') { this.sturm.r = this.sturm.r1 = this.sturm.r2 = 260; this.sturm.nr = 0; }
     this.naechsterKreis();
     for (const t of this.alle) {
@@ -133,7 +135,7 @@ export class Runde {
           Object.assign(t.mun, { leicht: 300, mittel: 400, schrot: 80, schwer: 60, rakete: 24 });
         }
         t.mat = this.modus === 'uebung' ? { holz: 500, stein: 500, metall: 500 } : { holz: 200, stein: 100, metall: 50 };
-      }
+      } else if (t.bot) t.mat.holz = 40 + this.z.ganz(70);
     }
     this.ereignis({ e: 'start', flug: this.flug, lebend: this.lebend.length });
   }
@@ -574,27 +576,25 @@ export class Runde {
     if (!t.lebt || t.sitz || t.k.modus !== 'fuss' || !STOFFE.includes(stoff) || this.phase === 'ende') return false;
     const a = BAUSTOFF[stoff];
     if (t.mat[stoff] < a.kosten || (t.bauwarte || 0) > this.zeit) return false;
-    const p = ort || bauplatz(t.k, form, dreh | 0, this.raum);
+    const p = ort || bauplatz(t.k, form, dreh | 0, this.raum, this.plan);
     if (!darfBauen(p, form, this.raum, this.plan)) return false;
     t.mat[stoff] -= a.kosten;
     t.bauwarte = this.zeit + 0.07;
     t.stat.gebaut++;
     t.emote = null;
-    const teil = { id: this.id++, t: bauteil(form, stoff), x: p.x, y: p.y, z: p.z, d: p.d, hp: a.start, max: a.hp, wuchs: (a.hp - a.start) / a.zeit, form, stoff, wer: t.team };
+    const teil = { id: this.id++, t: bauteil(form, stoff), x: p.x, y: p.y, z: p.z, d: p.d, hp: a.start, max: a.hp, wuchs: (a.hp - a.start) / a.zeit, form, stoff, wer: t.team, bot: t.bot, seit: this.zeit };
     this.raum.hinein(teil);
     this.plan.set(bauschluessel(form, p), teil);
-    this.anheben(teil);
-    this.ereignis({ e: 'teil', t: brief(teil), wer: t.id });
+    const hub = p.hoch && this.plan.has(bauschluessel(form, { ...p, y: p.y - 3 })) ? 2 : 1;
+    if (hub > 1) t.bauwarte = this.zeit + 0.3;
+    this.ereignis({ e: 'teil', t: brief(teil), wer: t.id, h: hub });
+    this.anheben(teil, t, hub);
     return teil;
   }
 
-  anheben(teil) {
+  anheben(teil, wer = null, hub = 1) {
     if (teil.form !== 'rampe' && teil.form !== 'dach') return;
-    for (const f of this.raum.teile.get(teil.id).fs) for (const { imFlug, k } of this.lebend) {
-      if (imFlug || k.x < f.x0 || k.x > f.x1 || k.z < f.z0 || k.z > f.z1 || k.y < teil.y - 1 || k.y > teil.y + 3) continue;
-      const h = f.art === 'kasten' ? f.y1 : Raum.flaeche(f, k.x, k.z);
-      if (k.y < h && k.y > h - (teil.v ? 1 : 2.2)) k.y = h + 0.02;
-    }
+    for (const t of this.lebend) if (!t.imFlug && !t.sitz && t.k.modus === 'fuss') heben(t.k, teil, this.raum, t === wer ? hub : 0);
   }
 
   aendern(t, id, v, d) {
@@ -629,6 +629,18 @@ export class Runde {
     for (const p of this.plan.values()) if (p.wuchs && p.hp < p.max) {
       p.hp = Math.min(p.max, p.hp + p.wuchs * dt * 4);
       if (p.hp >= p.max) p.wuchs = 0;
+    }
+    if (this.plan.size > BAUTEN) this.altbauWeg();
+  }
+
+  altbauWeg() {
+    const hier = this.alle.filter((t) => t.senden).map((t) => this.standort(t));
+    let n = 5, q = 250;
+    for (const p of this.plan.values()) {
+      if (!n || !q--) return;
+      if (!p.bot || this.zeit - p.seit < 30 || hier.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < 55)) continue;
+      this.teilWeg(p);
+      n--;
     }
   }
 
@@ -958,7 +970,7 @@ export class Runde {
       }
       case 'slot': return this.waehlen(t, m.i | 0);
       case 'nutzen': return this.nutzen(t, m.id | 0);
-      case 'bau': return this.bauen(t, m.f, m.s, m.d | 0);
+      case 'bau': return this.bauen(t, m.f, m.s, m.d | 0, platzGueltig(t.k, m.f, m.p, m.h));
       case 'aendern': return this.aendern(t, m.id, m.v, m.d);
       case 'reparieren': return this.reparieren(t, m.id);
       case 'weg': return this.fallenlassen(t, m.i | 0);

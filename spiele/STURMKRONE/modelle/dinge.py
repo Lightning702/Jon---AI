@@ -677,6 +677,258 @@ def gleiter_schwebe():
     return m
 
 
+def rabenfeder(l, b, c, kiel="#8f89b0", dick=0.012, stoff="glatt", glanz=0):
+    q = platte([(0, 0), (b * 0.45, l * 0.10), (b, l * 0.42), (b * 0.86, l * 0.76), (b * 0.30, l * 0.97), (0, l), (-b * 0.62, l * 0.80), (-b * 0.80, l * 0.44), (-b * 0.35, l * 0.10)], dick, c, stoff, glanz, 0, 1)
+    return q.plus(rohr([(0, -l * 0.04, dick * 0.45), (0, l * 0.5, dick * 0.55), (0, l * 0.95, dick * 0.45)], [dick * 0.62, dick * 0.46, dick * 0.16], 4, kiel, "metall", 0, 1, False))
+
+
+def zackenblatt(p, dick, c, stoff, glanz, fase=0.004):
+    return platte(p, dick, c, stoff, glanz, fase).drehe(y=-90)
+
+
+@ding
+def picke_blitz():
+    gold, stahl, licht = "#f0b93a", "#26315c", "#72ecff"
+    m = stiel("#1b2448", "leder", 0.019)
+    m.plus(quader(0.078, 0.120, 0.120, stahl, "metall", 0, 0.022, 3).bewege(0, 0.400, 0), kugel(0.030, licht, "glatt", 3.2, 14, 9).bewege(0.034, 0.402, 0), kugel(0.030, licht, "glatt", 3.2, 14, 9).bewege(-0.034, 0.402, 0), ring(0.033, 0.007, 20, 7, gold, "metall").drehe(z=90).bewege(0.040, 0.402, 0), ring(0.033, 0.007, 20, 7, gold, "metall").drehe(z=90).bewege(-0.040, 0.402, 0))
+    for s, k in ((1, 1.0), (-1, 0.78)):
+        m.plus(ring(0.052, 0.012, 22, 8, gold, "metall").drehe(x=90).skaliere(0.78, 1.12, 1).bewege(0, 0.400, 0.064 * s))
+        aussen = [(0.055, 0.458), (0.190, 0.492), (0.168, 0.446), (0.300, 0.440), (0.262, 0.404), (0.400, 0.300), (0.236, 0.346), (0.252, 0.386), (0.128, 0.372), (0.146, 0.402), (0.055, 0.346)]
+        innen = [(0.066, 0.434), (0.162, 0.464), (0.140, 0.424), (0.266, 0.424), (0.232, 0.390), (0.318, 0.340), (0.246, 0.366), (0.264, 0.404), (0.142, 0.394), (0.158, 0.420), (0.066, 0.374)]
+        um = lambda q: [((0.055 + (z - 0.055) * k) * s, y) for z, y in q]
+        m.plus(zackenblatt(um(aussen), 0.030, stahl, "metall", 0, 0.007), zackenblatt(um(innen), 0.040, licht, "glatt", 3.0, 0.004))
+        m.plus(rohr([(0, 0.462, 0.060 * s), (0, 0.500, (0.055 + 0.140 * k) * s)], [0.010, 0.003], 7, gold, "metall"))
+    m.plus(kristall(0.085, 0.020, licht, 3.0).bewege(0, 0.462, 0), kristall(0.045, 0.012, gold, 0.3).drehe(x=34).bewege(0, 0.456, 0.024), kristall(0.045, 0.012, gold, 0.3).drehe(x=-34).bewege(0, 0.456, -0.024))
+    zick = [(0.0, 0.330), (0.013, 0.262), (-0.010, 0.206), (0.012, 0.140), (-0.010, 0.076), (0.0, 0.020)]
+    for s in (1, -1):
+        m.plus(rohr([(x, y, 0.0205 * s) for x, y in zick], [0.003, 0.005, 0.005, 0.005, 0.005, 0.002], 6, licht, "glatt", 3.0))
+    return m.plus(ring(0.024, 0.007, 18, 7, gold, "metall").bewege(0, -0.395, 0), kristall(0.055, 0.016, licht, 2.6).drehe(x=180).bewege(0, -0.420, 0))
+
+
+@ding
+def picke_feder():
+    d, v, gold, licht = "#1d1930", "#5b3fb8", "#d3a950", "#c59bff"
+    m = rohr([(0, 0.42, 0.010), (0, 0.16, -0.012), (0, -0.12, 0.010), (0, -0.42, -0.006)], [0.017, 0.0185, 0.0185, 0.017], 13, "#33243f", "holz")
+    for y in (-0.30, -0.04, 0.24):
+        m.plus(ring(0.0205, 0.006, 16, 7, gold, "metall").bewege(0, y, 0.0 if y else -0.004))
+    for i in range(6):
+        m.plus(ring(0.0200, 0.0042, 14, 5, D, "leder").drehe(x=12).bewege(0, -0.26 + i * 0.030, 0.002))
+    n = 11
+    for i in range(n):
+        u = i / (n - 1)
+        a = math.radians(98 - 74 * u)
+        z, y = 0.030 + 0.400 * math.sin(math.radians(90 * u)) ** 0.92, 0.452 - 0.185 * u ** 2.1
+        l = 0.205 - 0.095 * u
+        c = (d, v, "#2c2549")[i % 3]
+        m.plus(rabenfeder(l, 0.034 - 0.012 * u, c, gold if i % 3 == 1 else "#8f89b0", 0.009, "metall").drehe(y=-90).drehe(x=90 + math.degrees(a)).bewege(0.004 * (1 if i % 2 else -1), y, z))
+    kante = [(0, 0.452 - 0.185 * (i / 12) ** 2.1, 0.030 + 0.400 * math.sin(math.radians(90 * i / 12)) ** 0.92) for i in range(13)]
+    m.plus(rohr(kante, [0.018 - 0.0145 * i / 12 for i in range(13)], 9, gold, "metall"), rohr([(x, y + 0.013, z) for x, y, z in kante[1:-1]], 0.0045, 6, licht, "glatt", 2.6))
+    f = Feld(0.0066)
+    f.ball((0, 0.445, -0.028), (0.047, 0.050, 0.060), d, "haar").stab((0, 0.440, 0.0), (0, 0.415, 0.035), 0.035, 0.026, d, "haar", k=0.02).stab((0, 0.440, -0.060), (0, 0.400, -0.165), 0.028, 0.004, "#3b3548", "glatt", k=0.012)
+    m.plus(f.netz(1300))
+    for s in (1, -1):
+        m.plus(kugel(0.0145, licht, "glatt", 3.4, 12, 8).bewege(0.037 * s, 0.462, -0.050), ring(0.0165, 0.0036, 16, 6, gold, "metall").drehe(z=90).bewege(0.041 * s, 0.462, -0.050))
+        for i in range(4):
+            m.plus(rabenfeder(0.10 - i * 0.012, 0.017, (v, d)[i % 2], "#8f89b0", 0.006).drehe(x=52 - i * 15, z=-16 * s).bewege(0.014 * s, 0.478 - i * 0.006, -0.010 + i * 0.010))
+    return m.plus(rabenfeder(0.13, 0.022, v, gold, 0.007).drehe(x=196, z=7).bewege(0.012, -0.402, 0.004), rabenfeder(0.11, 0.020, d, "#8f89b0", 0.007).drehe(x=164, z=-7).bewege(-0.012, -0.402, -0.004), kugel(0.024, gold, "metall", 0, 14, 9).bewege(0, -0.418, -0.006))
+
+
+@ding
+def ruck_laterne():
+    me, du, licht = "#c9923a", "#3b3140", "#8ff0ff"
+    y0, z0 = -0.02, -0.150
+    m = dreher([(0, -0.175), (0.100, -0.175), (0.112, -0.160), (0.112, -0.135), (0.092, -0.120), (0.084, -0.108), (0, -0.108)], 28, me, "metall").plus(dreher([(0, 0.108), (0.088, 0.108), (0.118, 0.122), (0.112, 0.140), (0.062, 0.178), (0.040, 0.186), (0.044, 0.206), (0.030, 0.222), (0, 0.226)], 28, me, "metall"))
+    m.plus(dreher([(0.070, -0.106), (0.088, -0.050), (0.092, 0.010), (0.084, 0.070), (0.068, 0.106)], 28, "#2f6f8f", "glatt", 0.55, 80, False))
+    for i in range(6):
+        a = i / 6 * math.tau + 0.52
+        x, z = math.cos(a), math.sin(a)
+        m.plus(rohr([(x * 0.090, -0.118, z * 0.090), (x * 0.106, -0.045, z * 0.106), (x * 0.108, 0.025, z * 0.108), (x * 0.096, 0.112, z * 0.096)], 0.0068, 7, me, "metall"), kugel(0.0105, "#f2c869", "metall", 0, 8, 6).bewege(x * 0.108, 0.0, z * 0.108))
+    m.plus(ring(0.108, 0.0058, 32, 7, me, "metall").bewege(0, 0.0, 0), ring(0.062, 0.0080, 26, 7, du, "leder").drehe(z=90).bewege(0, 0.262, 0))
+    for w in (0, 60, 120):
+        z_ = [(0.0, 0.094), (0.040, 0.044), (0.008, 0.030), (0.044, -0.024), (0.004, -0.030), (0.018, -0.094)]
+        m.plus(rohr([(x - 0.018, y, 0) for x, y in z_], [0.004, 0.011, 0.010, 0.011, 0.009, 0.003], 7, "#e9fdff", "glatt", 4.0).drehe(y=w))
+    for i in range(7):
+        a = i * 2.4
+        m.plus(kristall(0.034, 0.0090, licht, 3.2).drehe(x=a * 40, z=i * 51).bewege(math.cos(a) * 0.072, -0.080 + i * 0.026, math.sin(a) * 0.072))
+    m.bewege(0, y0, z0)
+    m.plus(quader(0.20, 0.27, 0.030, du, "leder", 0, 0.012, 3).bewege(0, 0.0, -0.018), quader(0.235, 0.030, 0.040, "#59402c", "leder", 0, 0.010).bewege(0, 0.100, -0.030), quader(0.235, 0.030, 0.040, "#59402c", "leder", 0, 0.010).bewege(0, -0.105, -0.030))
+    for s in (1, -1):
+        m.plus(rohr([(0.112 * math.cos(math.radians(a)), (0.100 if s > 0 else -0.140), z0 - 0.112 * math.sin(math.radians(a)) * 1.02) for a in range(-40, 221, 20)], 0.0085, 6, "#59402c", "leder"))
+        m.plus(quader(0.030, 0.036, 0.014, "#f2c869", "metall", 0, 0.004).bewege(0.075 * s, 0.100, -0.054), quader(0.030, 0.036, 0.014, "#f2c869", "metall", 0, 0.004).bewege(0.075 * s, -0.105, -0.054))
+    return m
+
+
+@ding
+def ruck_kristallkern():
+    fels, tuerkis, lila, rosa = "#59627c", "#3fe0e8", "#7a5cff", "#ff5ad0"
+    rg = np.random.default_rng(7)
+    m = Netz()
+    for i in range(9):
+        a = i / 9 * math.tau + 0.2
+        b, h = rg.uniform(0.085, 0.115), rg.uniform(0.070, 0.095)
+        m.plus(quader(b, h, 0.075, "#59627c" if i % 2 else "#4b536c", "fels", 0, 0.018, 2, 0.80).drehe(x=rg.uniform(-9, 9)).drehe(z=math.degrees(a) - 90).bewege(math.cos(a) * 0.140, math.sin(a) * 0.140, -0.055))
+    m.plus(ring(0.098, 0.011, 34, 8, tuerkis, "glatt", 2.6).drehe(x=90).bewege(0, 0, -0.082), dreher([(0, -0.02), (0.112, -0.02), (0.104, 0.012), (0, 0.020)], 26, "#343b52", "fels").drehe(x=-90).bewege(0, 0, -0.030))
+    m.plus(kristall(0.250, 0.052, tuerkis, 1.9).drehe(x=-90).bewege(0, 0, -0.035))
+    for ring_, zahl, laenge, neig, dick in ((0, 6, 0.185, 27, 0.034), (1, 9, 0.120, 52, 0.026)):
+        for i in range(zahl):
+            a = i / zahl * 360 + ring_ * 20
+            c = (lila, rosa, tuerkis)[i % 3]
+            r_ = 0.040 + ring_ * 0.032
+            m.plus(kristall(laenge * rg.uniform(0.84, 1.10), dick, c, 1.35 if i % 3 else 0.9).drehe(x=-90 + neig).drehe(z=a).bewege(-math.sin(math.radians(a)) * r_, math.cos(math.radians(a)) * r_, -0.045))
+    for i in range(6):
+        a = math.radians(i * 60 + 28)
+        r_ = 0.225 + 0.018 * (i % 2)
+        m.plus(dreher([(0, -0.032), (0.013, 0), (0, 0.040)], 6, (tuerkis, lila, rosa)[i % 3], "glatt", 2.2, 10).drehe(z=math.degrees(a) - 90).bewege(math.cos(a) * r_, math.sin(a) * r_, -0.095 - 0.020 * (i % 3)))
+    return m
+
+
+@ding
+def ruck_drachenei():
+    g0, g1, ba, gold, rot = "#1f9a68", "#136044", "#f0dfab", "#e2b04a", "#c23530"
+    ei = lambda y: math.sqrt(max(0.0, 1 - (y / (0.175 if y > 0 else 0.150)) ** 2)) * 0.128
+    ny = 0.062
+    prof = [(0, -0.150)] + [(ei(y), y) for y in (-0.143, -0.120, -0.085, -0.045, 0.0, 0.035)]
+    m = dreher(prof + [(ei(0.035) - 0.012, 0.035), (0, 0.028)], 30, g1, "leder")
+    n = 11
+    zack = []
+    for i in range(n * 2):
+        a = i / (n * 2) * math.tau
+        y = 0.034 + (0.045 if i % 2 else 0.006) + 0.012 * math.sin(i * 2.3)
+        zack.append((a, y))
+    auf = lambda f_, dr: [(math.cos(a) * (ei(f_(y)) + dr), f_(y), math.sin(a) * (ei(f_(y)) + dr)) for a, y in zack]
+    m.plus(haut([auf(lambda y: 0.020, 0.002), auf(lambda y: y, 0.002), auf(lambda y: y, -0.012), auf(lambda y: 0.020, -0.012)], g0, "leder", 0, 30, False))
+    toene = (g0, "#27ab75", "#1a8157")
+    for j, y in enumerate((-0.108, -0.076, -0.042, -0.008, 0.026)):
+        k = (9, 12, 14, 15, 15)[j]
+        for i in range(k):
+            a = (i + 0.5 * (j % 2)) / k * math.tau
+            r_ = ei(y) + 0.004
+            hang = math.degrees(math.atan2(ei(y + 0.01) - ei(y - 0.01), 0.02))
+            b = r_ * math.tau / k * 0.58
+            m.plus(platte([(-b, 0.012), (b, 0.012), (b * 0.9, -0.022), (0, -0.044), (-b * 0.9, -0.022)], 0.008, toene[(i + j) % 3], "leder", 0, 0).drehe(x=hang).drehe(y=90 - math.degrees(a)).bewege(math.cos(a) * r_, y, math.sin(a) * r_))
+    f = Feld(0.0060)
+    f.ball((0, 0.112, 0.010), (0.066, 0.058, 0.062), "#2fb67e", "leder").stab((0, 0.100, -0.035), (0, 0.090, -0.082), 0.038, 0.027, "#2fb67e", "leder", k=0.022).stab((0, 0.030, 0.0), (0, 0.090, 0.010), 0.050, 0.044, "#2fb67e", "leder", k=0.03).ball((0, 0.072, -0.052), (0.027, 0.013, 0.030), ba, "leder", k=0.006)
+    for s in (1, -1):
+        f.stab((0.040 * s, 0.150, 0.018), (0.062 * s, 0.205, 0.046), 0.015, 0.003, "#efe4cc", "glatt", k=0.006).stab((0.058 * s, 0.118, 0.022), (0.112 * s, 0.140, 0.044), 0.018, 0.004, "#2fb67e", "leder", k=0.012, flach=(1, 1, 0.5))
+        f.ball((0.012 * s, 0.103, -0.106), (0.0055, 0.0045, 0.005), g1, "glatt", 0, 0.002, "-")
+        f.stab((0.048 * s, 0.062, -0.085), (0.056 * s, 0.040, -0.112), 0.017, 0.014, "#2fb67e", "leder", k=0.008)
+    for i in range(4):
+        f.stab((0, 0.158 - i * 0.012, 0.0 + i * 0.022), (0, 0.186 - i * 0.016, 0.014 + i * 0.026), 0.012, 0.002, rot, "leder", k=0.005)
+    m.plus(f.netz(3000))
+    for s in (1, -1):
+        m.plus(kugel(0.0225, "#ffb52e", "glatt", 1.5, 16, 11).bewege(0.040 * s, 0.122, -0.034), kugel(0.0128, "#0a0b0d", "glatt", 0, 12, 8, 1.5, 0.6).drehe(y=28 * s + 180).bewege(0.0465 * s, 0.123, -0.0495), kugel(0.0048, "#ffffff", "glatt", 1.2, 8, 6).bewege(0.0440 * s, 0.1325, -0.0575))
+        for i in range(3):
+            m.plus(rohr([(0.050 * s + (i - 1) * 0.009, 0.040, -0.112), (0.051 * s + (i - 1) * 0.011, 0.024, -0.130)], [0.0052, 0.0010], 6, "#fffaf0", "glatt"))
+    m.plus(ring(ei(-0.095) + 0.010, 0.012, 32, 8, gold, "metall").bewege(0, -0.095, 0))
+    for i in range(6):
+        a = i / 6 * math.tau + 0.26
+        x, z = math.cos(a), math.sin(a)
+        m.plus(rohr([(x * 0.030, -0.158, z * 0.030), (x * (ei(-0.125) + 0.016), -0.128, z * (ei(-0.125) + 0.016)), (x * (ei(-0.070) + 0.018), -0.070, z * (ei(-0.070) + 0.018)), (x * (ei(-0.030) + 0.008), -0.026, z * (ei(-0.030) + 0.008))], [0.013, 0.012, 0.010, 0.0015], 8, gold, "metall"))
+    m.bewege(0, 0.0, -0.140)
+    return m.plus(quader(0.19, 0.25, 0.030, "#6b452b", "leder", 0, 0.012, 3).bewege(0, -0.02, -0.014), beidseits(lambda: rohr([(0.080, 0.085, -0.020), (0.135, 0.050, -0.080), (0.145, 0.0, -0.140)], 0.010, 7, "#6b452b", "leder")))
+
+
+def beidseits(fn):
+    a = fn()
+    return Netz().plus(a, a.spiegel())
+
+
+def tragflaeche(breite, tiefe, y, z, c1, c2, bogen=0.05, dick=0.055):
+    ringe = []
+    n = 25
+    for i in range(n):
+        x = -breite + 2 * breite * i / (n - 1)
+        u = abs(x) / breite
+        k = tiefe * (1 if u < 0.80 else math.sqrt(max(0.05, 1 - ((u - 0.80) / 0.215) ** 2)))
+        h = dick * (0.35 + 0.65 * k / tiefe)
+        yy = y + bogen * u * u
+        ringe.append([(x, yy + dy * h, z + dz * k) for dz, dy in ((-0.52, 0.0), (-0.25, 0.42), (0.10, 0.66), (0.36, 0.52), (0.48, 0.12), (0.46, -0.16), (0.10, -0.24), (-0.25, -0.14))])
+    m = haut(ringe, c1, "stoff", 0, 46)
+    b = breite / 6
+    m.bemale(lambda p, c: farbe(c2) if int((p[0] + breite * 3 + b * 0.5) / b) % 2 else c, [((-breite * 3 - b * 0.5 + b * i, 0, 0), (1, 0, 0)) for i in range(12, 25)])
+    for i in range(1, n - 1, 2):
+        x = ringe[i][0][0]
+        m.plus(rohr([(x, q[1] + 0.003, q[2]) for q in ringe[i][:5]], 0.0055, 5, dunkel_(c1), "stoff"))
+    return m
+
+
+dunkel_ = lambda c, f=0.80: farbe(c) * f
+
+
+@ding
+def gleiter_doppeldecker():
+    rot, creme, gold, leder = "#c8342c", "#f6ead0", "#e0a93a", "#7a4a28"
+    m = griffstange()
+    m.plus(tragflaeche(1.55, 0.56, 1.47, 0.16, rot, creme, 0.05), tragflaeche(1.30, 0.50, 0.76, 0.02, rot, creme, 0.10))
+    spanten = [(-1.32, 0.030, 0.060, 1.02), (-1.05, 0.075, 0.100, 1.00), (-0.55, 0.150, 0.165, 0.97), (-0.10, 0.200, 0.210, 0.95), (0.35, 0.215, 0.215, 0.95), (0.62, 0.205, 0.205, 0.95), (0.70, 0.185, 0.185, 0.95)]
+    m.plus(haut([[(math.cos(a / 16 * math.tau) * b, y + math.sin(a / 16 * math.tau) * h, z) for a in range(16)] for z, b, h, y in spanten], creme, "stoff", 0, 50))
+    m.bemale(lambda p, c: farbe(rot) if abs(p[0]) < 0.24 and 0.70 < p[1] < 1.22 and (p[2] < -0.98 or 0.30 < p[2] < 0.80) else c, [((0, 0, -0.98), (0, 0, 1)), ((0, 0, 0.30), (0, 0, 1))])
+    m.plus(dreher([(0.150, 0.66), (0.232, 0.66), (0.246, 0.74), (0.238, 0.86), (0.205, 0.90), (0.150, 0.885)], 30, gold, "metall", 0, 40, False).drehe(x=90).bewege(0, 0.95, 0), zylinder(0.16, 0.05, 26, D, "metall").drehe(x=90).bewege(0, 0.95, 0.79))
+    for i in range(9):
+        w = 360 / 9 * i
+        m.plus(zylinder(0.026, 0.085, 12, M, "metall", 0, 0.005).bewege(0, 0.145, 0).drehe(z=w).bewege(0, 0.95, 0.845))
+    m.plus(dreher([(0, 0.98), (0.030, 1.055), (0.058, 1.00), (0.066, 0.90), (0, 0.90)][::-1], 20, rot, "glatt", 0, 60).drehe(x=90).bewege(0, 0.95, 0))
+    for s in (1, -1):
+        m.plus(platte([(-0.026, 0.02), (0.030, 0.02), (0.060, 0.22), (0.052, 0.40), (0.014, 0.47), (-0.030, 0.40), (-0.040, 0.20)], 0.022, "#a9713c", "holz", 0, 0.007).drehe(y=22 * s).drehe(z=62 + (180 if s < 0 else 0)).bewege(0, 0.95, 0.965), platte([(0.004, 0.40), (0.052, 0.40), (0.014, 0.47), (-0.030, 0.40)], 0.026, gold, "metall", 0, 0.004).drehe(y=22 * s).drehe(z=62 + (180 if s < 0 else 0)).bewege(0, 0.95, 0.965))
+    m.plus(rohr([(0.135 * math.cos(a / 14 * math.tau), 1.135 + 0.028 * abs(math.cos(a / 14 * math.tau)) - 0.02, -0.12 + 0.20 * math.sin(a / 14 * math.tau)) for a in range(15)], 0.022, 8, leder, "leder"), platte([(-0.12, 0), (0.12, 0), (0.085, 0.13), (-0.085, 0.13)], 0.010, "#9fd8ea", "glatt", 0.15, 0.003).drehe(x=-28).bewege(0, 1.150, 0.095), rohr([(-0.12, 1.150, 0.100), (-0.085, 1.265, 0.040), (0.085, 1.265, 0.040), (0.12, 1.150, 0.100)], 0.009, 6, gold, "metall"))
+    for s in (1, -1):
+        for x, dz in ((1.05, 0.16), (1.05, -0.14), (0.42, 0.16), (0.42, -0.14)):
+            oben = 1.47 + 0.05 * (x / 1.55) ** 2 - 0.005
+            unten = 0.76 + 0.10 * (x / 1.30) ** 2 + 0.02
+            m.plus(rohr([(x * 0.96 * s, unten, 0.02 + dz), (x * s, oben, 0.16 + dz)], 0.016, 8, "#a9713c", "holz", 0, 0.6))
+        for z in (0.17, -0.13):
+            m.plus(rohr([(0.42 * s, 0.79, z), (1.05 * s, 1.47, z + 0.13)], 0.0045, 5, "#5a5f66", "metall"), rohr([(1.01 * s, 0.83, z), (0.42 * s, 1.46, z + 0.13)], 0.0045, 5, "#5a5f66", "metall"))
+        m.plus(rohr([(0.15 * s, 1.10, 0.28), (0.24 * s, 1.47, 0.32)], 0.013, 7, "#a9713c", "holz"), rohr([(0.15 * s, 1.08, -0.05), (0.24 * s, 1.47, 0.02)], 0.013, 7, "#a9713c", "holz"))
+        m.plus(platte([(0.02, 0.14), (0.40, 0.03), (0.46, -0.10), (0.36, -0.20), (0.02, -0.20)], 0.032, rot, "stoff", 0, 0.010).drehe(x=90).skaliere(s, 1, 1).bewege(0, 1.03, -1.12))
+        m.plus(rohr([(0.27 * s, 0, 0), (0.20 * s, 0.40, 0.03), (0.13 * s, 0.76, 0.05)], 0.017, 8, leder, "leder"), rohr([(0.27 * s, 0, 0), (0.16 * s, 0.42, -0.14), (0.11 * s, 0.80, -0.24)], 0.011, 7, leder, "leder"), ring(0.030, 0.009, 16, 6, gold, "metall").bewege(0.27 * s, 0.02, 0))
+        k = [(math.cos(i / 10 * math.tau - math.pi / 2) * (0.105 if i % 2 == 0 else 0.046), math.sin(i / 10 * math.tau - math.pi / 2) * (0.105 if i % 2 == 0 else 0.046)) for i in range(10)]
+        m.plus(platte(k, 0.014, gold, "metall", 0, 0.003).drehe(x=-90).bewege(1.18 * s, 1.532, 0.18))
+    m.plus(platte([(0.16, 0.0), (0.02, 0.33), (-0.10, 0.40), (-0.22, 0.34), (-0.24, 0.0)], 0.030, rot, "stoff", 0, 0.010).drehe(y=-90).bewege(0, 1.02, -1.10), rohr([(0.04, 1.14, -0.30), (0.10, 1.24, -0.62), (0.02, 1.22, -0.95), (0.12, 1.30, -1.32)], [0.030, 0.040, 0.036, 0.012], 9, "#e23a30", "stoff", 0, 0.35))
+    return m
+
+
+@ding
+def gleiter_rabe():
+    d, d2, v, gold, licht = "#1b1830", "#2c2549", "#5b3fb8", "#d3a950", "#c59bff"
+    f = Feld(0.024)
+    f.stab((0, 0.92, -0.55), (0, 1.02, 0.30), 0.125, 0.185, d, "haar").stab((0, 1.03, 0.30), (0, 1.16, 0.66), 0.165, 0.105, d, "haar", k=0.08).ball((0, 1.20, 0.76), (0.118, 0.112, 0.140), d, "haar", k=0.06)
+    f.stab((0, 1.185, 0.86), (0, 1.115, 1.16), 0.062, 0.010, "#3a3448", "glatt", k=0.02).stab((0, 1.150, 0.86), (0, 1.095, 1.05), 0.040, 0.012, "#3a3448", "glatt", k=0.012)
+    for s in (1, -1):
+        f.stab((0.10 * s, 1.02, 0.18), (0.36 * s, 1.14, 0.20), 0.105, 0.060, d, "haar", k=0.06)
+    m = f.netz(2600)
+    for s in (1, -1):
+        m.plus(kugel(0.030, licht, "glatt", 3.6, 14, 9).bewege(0.093 * s, 1.235, 0.815), ring(0.034, 0.0070, 20, 7, gold, "metall").drehe(z=90).drehe(y=-16 * s).bewege(0.102 * s, 1.235, 0.818))
+        arm = [(0.24 * s, 1.10, 0.20), (0.56 * s, 1.27, 0.27), (0.98 * s, 1.36, 0.20), (1.34 * s, 1.31, 0.08)]
+        m.plus(rohr(arm, [0.070, 0.058, 0.044, 0.018], 10, d2, "haar"), rohr([(x, y + 0.040, z + 0.02) for x, y, z in arm], [0.010, 0.015, 0.012, 0.005], 7, gold, "metall"))
+        stelle = lambda u: tuple(np.interp(u, [0, 0.33, 0.72, 1.0], [arm[i][j] for i in range(4)]) for j in range(3))
+        for i in range(11):
+            u = i / 10
+            x, y, z = stelle(0.38 + 0.62 * u)
+            w = 6 + 74 * u ** 1.25
+            l = 0.86 - 0.20 * abs(u - 0.55) * 1.6
+            m.plus(rabenfeder(l, 0.078 - 0.016 * u, (d, d2, v)[i % 3], gold if i % 3 == 2 else "#8f89b0", 0.013).drehe(z=0).drehe(x=-84).drehe(z=-9 * s * u).drehe(y=-w * s).bewege(x, y - 0.012 - 0.002 * i, z))
+        for i in range(8):
+            u = i / 7
+            x, y, z = stelle(0.44 * u)
+            m.plus(rabenfeder(0.66 - 0.05 * abs(i - 5), 0.080, (d2, d)[i % 2], "#8f89b0", 0.013).drehe(x=-86).drehe(y=-(2 + 8 * u) * s).bewege(x, y - 0.022, z - 0.02))
+        for r_, (l, y_, zahl) in enumerate(((0.40, 0.016, 14), (0.25, 0.036, 15), (0.145, 0.052, 16))):
+            for i in range(zahl):
+                u = i / (zahl - 1)
+                x, y, z = stelle(u * 0.97)
+                c = (d2, v, d)[(i + r_) % 3]
+                m.plus(rabenfeder(l * (1 - 0.25 * u), 0.058 - r_ * 0.008, c, "#8f89b0", 0.010).drehe(x=-80 + r_ * 3).drehe(y=-(3 + 62 * u ** 1.6) * s).bewege(x, y + y_, z + 0.015 + r_ * 0.012))
+        m.plus(rohr([(0.27 * s, 0, 0), (0.21 * s, 0.46, 0.05), (0.12 * s, 0.90, 0.12)], 0.016, 8, "#4a3a28", "leder"), rohr([(0.27 * s, 0, 0), (0.15 * s, 0.48, -0.16), (0.09 * s, 0.86, -0.28)], 0.011, 7, "#4a3a28", "leder"), ring(0.030, 0.009, 16, 6, gold, "metall").bewege(0.27 * s, 0.02, 0))
+    for i in range(7):
+        w = (i - 3) * 13
+        m.plus(rabenfeder(0.72 - abs(i - 3) * 0.035, 0.078, (v, d, d2)[i % 3], gold if i == 3 else "#8f89b0", 0.013).drehe(x=-93).drehe(y=w).bewege((i - 3) * -0.020, 0.945 + 0.006 * (3 - abs(i - 3)), -0.48))
+    for i in range(9):
+        m.plus(rabenfeder(0.20, 0.045, (d2, v)[i % 2], "#8f89b0", 0.009).drehe(x=-66).bewege(0, 1.195 - i * 0.030, 0.42 - i * 0.105))
+    for i in range(5):
+        m.plus(rabenfeder(0.17 - i * 0.012, 0.024, (v, d2)[i % 2], "#8f89b0", 0.008).drehe(x=-52 - i * 7, z=(i - 2) * 9).bewege((i - 2) * 0.014, 1.300 - 0.008 * i, 0.72 - i * 0.018))
+    m.plus(ring(0.160, 0.016, 34, 8, gold, "metall").drehe(x=72).bewege(0, 1.045, 0.40), dreher([(0, -0.045), (0.034, 0), (0, 0.060)], 6, licht, "glatt", 3.0, 10).bewege(0, 0.885, 0.42))
+    return m.plus(griffstange())
+
+
 @ding
 def ast_luftschiff():
     m = dreher([(0, -9), (1.2, -8.6), (2.6, -6.5), (3.5, -2.5), (3.6, 1.0), (3.0, 5.0), (1.6, 8.0), (0.5, 9.1), (0, 9.2)], 40, "#e8544a", "stoff", 0, 80).drehe(x=90).bewege(0, 7.5, 0)
@@ -701,7 +953,10 @@ def ast_luftschiff():
 
 if __name__ == "__main__":
     teile = {}
+    wahl = argumente()
     for n, fn in A.items():
+        if wahl and n not in wahl:
+            continue
         m = fn()
         if n not in ("ast_luftschiff",):
             verschatten(m, 0.16 if not n.startswith("gleiter") else 0.5, 0.75, None, 20)
@@ -712,4 +967,4 @@ if __name__ == "__main__":
     for n in list(teile):
         if len(teile[n].f) > 700:
             teile[n + "__f"] = verringern(teile[n], 260 if not n.startswith(("gleiter", "ast")) else 900)
-    glb(ZIEL / "dinge.glb", teile)
+    glb(ZIEL / ("dinge_probe.glb" if wahl else "dinge.glb"), teile)

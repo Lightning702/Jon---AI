@@ -12,7 +12,7 @@ export const GANG = {
   schwer: { arm: 0.8, wiegen: 1.7, lehnen: 0.8, feder: 0.8, breit: 0.03, kopf: 0, tief: 0.02 },
   steif: { arm: 0.55, wiegen: 0.35, lehnen: 0.4, feder: 0.6, breit: 0, kopf: 0, tief: 0 },
 };
-const GANGART = { ritter: 'schwer', goldritter: 'schwer', sonnenklinge: 'schwer', rostbart: 'schwer', knochenwacht: 'steif', eisenregent: 'schwer', lavakrieger: 'schwer', eiskrieger: 'schwer', sturmjarl: 'schwer', roboter: 'steif', astronaut: 'schwer', astronaut_jj: 'schwer', knochenmann: 'steif' };
+const GANGART = { ritter: 'schwer', goldritter: 'schwer', sonnenklinge: 'schwer', rostbart: 'schwer', knochenwacht: 'steif', eisenregent: 'schwer', lavakrieger: 'schwer', eiskrieger: 'schwer', sturmjarl: 'schwer', roboter: 'steif', astronaut: 'schwer', astronaut_jj: 'schwer', knochenmann: 'steif', kristallwacht: 'schwer', smaragddrache: 'schwer', sturmkaiser: 'schwer' };
 export const gangVon = (outfit) => GANG[outfit?.startsWith('felix') ? 'felix' : GANGART[outfit] || 'normal'];
 
 export function grund(p, t = 0, g = GANG.normal) {
@@ -262,6 +262,57 @@ export const EMOTES = {
     hand(p, [-0.18 - hub(s) * 0.26, 0.06 + hub(s) * 0.42, 0.26 - hub(s) * 0.12], [0.18 + hub(-s) * 0.26, 0.06 + hub(-s) * 0.42, 0.26 - hub(-s) * 0.12]);
     fuesse(p, [0.12 + hub(s) * 0.08, hub(c) * 0.07, s * 0.1, hub(c) * 0.5], [-0.12 - hub(-s) * 0.08, hub(-c) * 0.07, -s * 0.1, hub(-c) * 0.5]);
     if (n > 0.72) { const q = (n - 0.72) / 0.28, e = q * q * (3 - 2 * q); p[38] = e * PI * 2; p[1] -= sin(q * PI) * 0.06; }
+  },
+  emote_blitztanz(p, t) {
+    seitlich(p); const b = t * 5.2, n = Math.floor(b / PI) % 4, s = sin(b), a = abs(s), z = n < 2 ? 1 : -1;
+    p[0] = s * 0.06; p[1] = -0.07 + a * 0.05; p[4] = s * 0.30; p[5] = -s * 0.10; p[7] = -s * 0.30 + z * 0.12; p[8] = z * 0.10; p[11] = z * 0.14; p[10] = -z * 0.28; p[9] = -0.05 + a * 0.08;
+    const hoch = [0.40, 0.62 - a * 0.10, 0.10], tief = [0.14 + a * 0.06, -0.20 + a * 0.05, 0.24];
+    if (z > 0) hand(p, [-hoch[0], hoch[1], hoch[2]], tief); else hand(p, [-tief[0], tief[1], tief[2]], hoch);
+    fuesse(p, [0.15 + hub(s) * 0.07, hub(s) * 0.09, 0.03, hub(s) * 0.5], [-0.15 - hub(-s) * 0.07, hub(-s) * 0.09, 0.03, hub(-s) * 0.5]);
+  },
+  emote_pirouette(p, t) {
+    seitlich(p); const T = 3.4, u = (t % T) / T, e = u < 0.16 ? u / 0.16 : u > 0.86 ? (1 - u) / 0.14 : 1, q = e * e * (3 - 2 * e), d = max(0, min(1, (u - 0.10) / 0.76));
+    p[38] = (d * d * (3 - 2 * d)) * PI * 8; p[1] = -0.10 * (1 - q) + 0.035 * q; p[9] = -0.10 * q; p[6] = -0.03;
+    hand(p, [-0.42 + 0.30 * q, -0.05 + 0.70 * q, 0.16 - 0.10 * q], [0.42 - 0.30 * q, -0.05 + 0.70 * q, 0.16 - 0.10 * q]);
+    fuesse(p, [0.10 * (1 - q) + 0.015 * q, 0.045 * q, 0, 0.75 * q], [-0.12 - 0.07 * q, 0.36 * q, 0.02 + 0.05 * q, 0.7 * q]); p[33] = -0.22 - 0.9 * q;
+  },
+  emote_gleitschritt(p, t) {
+    seitlich(p); const b = t * 0.95, w = b % 1, k = Math.floor(b) % 2 ? -1 : 1, e = w * w * (3 - 2 * w), v = (Math.floor(t / 6.4) % 2) * PI, dr = min(1, (t % 6.4) / 0.5);
+    p[38] = v + (dr < 1 && t > 1 ? (1 - dr * dr * (3 - 2 * dr)) * -PI : 0);
+    const gleit = [0.20 - 0.40 * e, 0, 0], stand = [-0.20 + 0.40 * e, 0.0, 0.62 * sin(PI * min(1, w * 1.15)) + 0.12];
+    if (k > 0) fuesse(p, [0.10, 0, gleit[0]], [-0.10, stand[2] * 0.10, stand[0], stand[2]]); else fuesse(p, [0.10, stand[2] * 0.10, stand[0], stand[2]], [-0.10, 0, gleit[0]]);
+    p[1] = -0.075 + sin(w * PI) * 0.012; p[2] = 0.02; p[6] = 0.12; p[0] = k * 0.02; p[5] = k * 0.03; p[7] = k * 0.16 * (1 - 2 * e); p[9] = 0.10 + sin(b * PI * 2) * 0.07; p[8] = -k * 0.04;
+    hand(p, [-0.26, -0.16 + 0.10 * hub(k * (1 - 2 * e)), 0.10 + 0.16 * k * (1 - 2 * e)], [0.26, -0.16 + 0.10 * hub(-k * (1 - 2 * e)), 0.10 - 0.16 * k * (1 - 2 * e)]);
+  },
+  emote_schattenboxen(p, t) {
+    seitlich(p); const b = t * 2.6, n = Math.floor(b) % 6, w = b % 1, st = w < 0.34 ? sin((w / 0.34) * PI) : 0, f = abs(sin(t * 8.2)) * 0.028, art = [0, 1, 0, 2, 1, 3][n];
+    const l = [0.13, 0.16, 0.24], r = [-0.13, 0.14, 0.20];
+    if (art === 0) { l[0] -= 0.11 * st; l[1] += 0.10 * st; l[2] += 0.36 * st; p[7] = -0.30 * st; }
+    if (art === 1) { r[0] += 0.13 * st; r[1] += 0.12 * st; r[2] += 0.40 * st; p[7] = 0.55 * st; p[4] = 0.20 * st; }
+    if (art === 2) { l[0] -= 0.16 * st; l[1] += 0.18 * st; l[2] += 0.20 * st; p[7] = -0.75 * st; p[8] = -0.10 * st; }
+    if (art === 3) { r[1] += 0.30 * st; r[2] += 0.16 * st; p[7] = 0.35 * st; p[1] = 0.03 * st; }
+    hand(p, r, l); p[7] -= 0.28; p[1] += -0.10 + f; p[6] = 0.14; p[9] = 0.02; p[0] = sin(t * 2.6) * 0.035; p[8] += sin(t * 2.6) * 0.06; p[4] -= 0.18;
+    fuesse(p, [0.15, f, 0.17, 0.12 + f * 4], [-0.15, f, -0.15, 0.42 + f * 4]);
+  },
+  emote_kreisel(p, t) {
+    seitlich(p); const T = 5.6, u = (t % T) / T, e = max(0, min(1, u < 0.5 ? (u - 0.06) / 0.12 : (0.94 - u) / 0.12)), q = e * e * (3 - 2 * e), d = max(0, min(1, (u - 0.12) / 0.76));
+    p[38] = d * PI * 14; p[39] = -1.42 * q; p[1] = -0.10 * (1 - q) - 0.76 * q; p[6] = 0.55 * q; p[9] = 0.35 * q;
+    const g = sin(t * 7) * 0.05 * q;
+    hand(p, [-0.24 + 0.08 * q, -0.05 + 0.14 * q, 0.10 + 0.22 * q], [0.24 - 0.08 * q, -0.05 + 0.14 * q, 0.10 + 0.22 * q]);
+    fuesse(p, [0.12 + 0.10 * q, 0.34 * q + g, 0.30 * q, 0.4 * q], [-0.12 - 0.10 * q, 0.34 * q - g, 0.30 * q, 0.4 * q]);
+  },
+  emote_schwebesitz(p, t) {
+    seitlich(p); const e = min(1, t / 1.1), q = e * e * (3 - 2 * e), w = sin(t * 1.6) * 0.045 * q;
+    p[1] = -0.05 * (1 - q) + (-0.22 + w) * q; p[6] = -0.03 * q; p[9] = -0.06 * q + sin(t * 0.8) * 0.03; p[38] = q * sin(t * 0.35) * 0.35;
+    hand(p, [-0.27 - 0.05 * q, -0.23 - 0.02 * q, 0.05 + 0.20 * q], [0.27 + 0.05 * q, -0.23 - 0.02 * q, 0.06 + 0.20 * q]);
+    fuesse(p, [0.115 - 0.25 * q, (0.52 + w) * q, 0.24 * q, 0.5 * q], [-0.115 + 0.25 * q, (0.49 + w) * q, 0.30 * q, 0.5 * q]); p[28] = 0.16 + 1.1 * q; p[33] = -0.22 - 1.1 * q;
+  },
+  sieg_sturmruf(p, t) {
+    const T = 3.6, u = (t % T) / T, a = u < 0.22 ? u / 0.22 : 1, k = a * a * (3 - 2 * a), h = max(0, min(1, (u - 0.30) / 0.14)), q = h * h * (3 - 2 * h), z = u > 0.88 ? (u - 0.88) / 0.12 : 0, o = q * (1 - z), b = sin(t * 24) * 0.006 * o;
+    seitlich(p); const tief = k * (1 - q);
+    p[1] = -0.34 * tief + (0.17 + sin(t * 3) * 0.02) * o; p[6] = 0.55 * tief - 0.16 * o; p[9] = 0.35 * tief - 0.34 * o; p[3] = 0.15 * tief;
+    hand(p, [-0.27 + 0.18 * tief - 0.17 * o, -0.23 - 0.05 * tief + 0.78 * o + b, 0.05 + 0.26 * tief], [0.27 - 0.02 * tief + 0.17 * o, -0.23 + 0.02 * tief + 0.78 * o - b, 0.06 + 0.10 * tief]);
+    fuesse(p, [0.14 + 0.03 * tief, (0.17 + sin(t * 3) * 0.02) * o, 0.10 * tief, 0.55 * o], [-0.14 - 0.03 * tief, (0.17 + sin(t * 3) * 0.02) * o + 0.02 * o, -0.16 * tief - 0.08 * o, 0.5 * tief + 0.75 * o]);
   },
   sieg_faust(p, t) { EMOTES.emote_siegerpose(p, t); p[13] += abs(sin(t * 4)) * -0.12 * (t % 3 < 1.6 ? 1 : 0); },
   sieg_verbeugung(p, t) { const u = min(1, max(0, sin(t * 1.3))); seitlich(p); p[6] = u * 0.95; p[3] = u * 0.35; p[2] = -u * 0.12; p[9] = u * 0.5; hand(p, [-0.05 - 0.22 * (1 - u), -0.02 - 0.2 * (1 - u), 0.2 * u + 0.05], [0.3 + u * 0.2, -0.2 + u * 0.3, -u * 0.1]); fuesse(p, [0.1, 0, u * 0.16], [-0.1, 0, -u * 0.1, u * 0.2]); },

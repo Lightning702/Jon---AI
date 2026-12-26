@@ -1,16 +1,32 @@
 import { TEILE } from '../gemeinsam/teile.js';
 import { WAFFEN, HEILUNG } from '../gemeinsam/katalog.js';
 import { auge } from '../gemeinsam/bewegung.js';
+import { Baumeister } from './baumeister.js';
 
 const VOR = 'Nebel Funken Mond Sturm Pixel Turbo Waffel Donner Karamell Frost Salz Komet Brezel Glut Schatten Limo Kiesel Rost Honig Blitz Wolken Pfeffer Kupfer Zimt Radio Kaktus Lava Minz Eulen Keks'.split(' ');
 const NACH = 'fuchs dachs held hexe jäger kapitän marder rabe igel ritter luchs otter falke bär wolf eule krabbe hase biber drache käfer panda lama hai'.split(' ');
 export const botname = (z, i) => z.aus(VOR) + z.aus(NACH) + (z() < 0.4 ? String(z.ganz(99)) : '');
 
 const STUFE = [
-  { blick: 34, reakt: 1.7, streu: 0.21, dreh: 2.6, bau: 0.12 },
-  { blick: 45, reakt: 1.1, streu: 0.13, dreh: 3.5, bau: 0.25 }, { blick: 62, reakt: 0.75, streu: 0.085, dreh: 5, bau: 0.55 },
-  { blick: 80, reakt: 0.5, streu: 0.055, dreh: 7, bau: 0.8 }, { blick: 100, reakt: 0.3, streu: 0.03, dreh: 10, bau: 0.9 },
+  { blick: 34, reakt: 1.7, streu: 0.21, dreh: 2.6, bau: 0.35, tempo: 0.6 },
+  { blick: 45, reakt: 1.1, streu: 0.13, dreh: 3.5, bau: 0.5, tempo: 0.45 }, { blick: 62, reakt: 0.75, streu: 0.085, dreh: 5, bau: 0.7, tempo: 0.32 },
+  { blick: 80, reakt: 0.5, streu: 0.055, dreh: 7, bau: 0.85, tempo: 0.22 }, { blick: 100, reakt: 0.3, streu: 0.03, dreh: 10, bau: 0.95, tempo: 0.15 },
 ];
+const ENG = 26;
+const weg = (a, b, x, z) => Math.hypot(a - x, b - z);
+
+export function landeplaetze(r) {
+  const { z } = r, orte = [...r.welt.funde, ...r.truhen.map((c) => [c.x, c.y, c.z])].filter(([x, , y]) => Math.hypot(x, y) < 410), frei = orte.map(() => 160), teams = new Map();
+  if (!orte.length) return;
+  for (const t of r.alle) if (t.bot) { if (!teams.has(t.team)) teams.set(t.team, []); teams.get(t.team).push(t); }
+  for (const l of teams.values()) {
+    let b = null, bw = -1;
+    orte.forEach((f, i) => { const w = frei[i] * z.von(0.75, 1); if (w > bw) { bw = w; b = f; } });
+    orte.forEach((f, i) => { frei[i] = Math.min(frei[i], weg(f[0], f[2], b[0], b[2])); });
+    const um = orte.filter((f) => f !== b && weg(f[0], f[2], b[0], b[2]) < 28);
+    l.forEach((t, i) => { const f = (i && z.aus(um)) || b; t.hirn.landen = [f[0] + z.von(-4, 4), f[2] + z.von(-4, 4)]; });
+  }
+}
 const winkel = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
 export class BotHirn {
@@ -40,6 +56,35 @@ export class BotHirn {
     this.umweg = 0;
     this.gemieden = new Map();
     this.wut = this.z.von(0.5, 1.3);
+    this.bau = new Baumeister(runde, t, this.k);
+  }
+
+  andere(weit) {
+    const { r, t } = this, { x, z } = t.k;
+    return r.lebend.filter((p) => p !== t && p.team !== t.team && !p.imFlug && Math.abs(p.k.x - x) < weit && Math.abs(p.k.z - z) < weit);
+  }
+
+  enge(x, z, l) {
+    let s = 0;
+    for (const p of l) {
+      const g = p.hirn?.ziel, d = Math.min(weg(p.k.x, p.k.z, x, z), g ? weg(g.x, g.z, x, z) : 1e9);
+      if (d < ENG) s += 1 - d / ENG;
+    }
+    return s;
+  }
+
+  freierPlatz(n, ziehen, scheu = 0.2) {
+    const { r, t } = this, l = this.andere(1e4);
+    let b = null, bw = -1e9;
+    for (let i = 0; i < n; i++) {
+      const [x, z] = ziehen(i);
+      if (r.welt.g.roh(x, z) < 1) continue;
+      let m = 110;
+      for (const p of l) { const g = p.hirn?.ziel; m = Math.min(m, weg(p.k.x, p.k.z, x, z), g ? weg(g.x, g.z, x, z) : 1e9); }
+      const w = m - weg(t.k.x, t.k.z, x, z) * scheu;
+      if (w > bw) { bw = w; b = [x, z]; }
+    }
+    return b || ziehen(0);
   }
 
   imFlug() {
@@ -100,6 +145,7 @@ export class BotHirn {
     let b = null, bd = k.blick * this.mut * Math.min(1, 0.32 + r.zeit / 420);
     const o = auge(t.k), soll = r.krone ? r.plaetze * 0.93 : r.plaetze * 0.97 * (r.modus === 'schnell' ? Math.exp(-Math.max(0, r.zeit - 22) / 80) : Math.exp(-Math.max(0, r.zeit - 45) / 165));
     const friedlich = r.lebend.length < soll && r.zeit - (this.angst || -9) > 5;
+    this.friedlich = friedlich;
     if (friedlich && this.feind?.bot && r.krone?.krone?.traeger !== this.feind) this.feind = null;
     for (const p of r.lebend) {
       if (p === t || p.imFlug || p.team === t.team || p.k.modus === 'luft') continue;
@@ -121,7 +167,7 @@ export class BotHirn {
       if (!this.feind) for (const g of r.geraeusche) {
         if ((friedlich && g.wer?.bot) || g.wer === t || r.takt - g.takt > 30 || !g.wer?.lebt || g.wer.team === t.team) continue;
         const d = Math.hypot(g.x - t.k.x, g.z - t.k.z);
-        if (d < g.weit && !this.horcht && z() < 0.05 * this.wut && this.waffe()) this.horcht = { x: g.x + z.von(-8, 8), z: g.z + z.von(-8, 8), bis: r.zeit + 9 };
+        if (d < g.weit && !this.horcht && (g.n || 0) < 2 && z() < 0.05 * this.wut && this.waffe()) { g.n = (g.n || 0) + 1; this.horcht = { x: g.x + z.von(-8, 8), z: g.z + z.von(-8, 8), bis: r.zeit + 9 }; }
       }
       if (this.horcht && r.zeit > this.horcht.bis) this.horcht = null;
     }
@@ -134,27 +180,53 @@ export class BotHirn {
     const fern = Math.hypot(k.x - s.x, k.z - s.z);
     const zeit = s.zieht ? 0 : s.rest, eile = d > s.r2 && (fern > s.r - 25 || zeit < Math.max(12, (d - s.r2) / 6 + 6));
     this.eile = eile;
-    const w = this.waffe();
+    const w = this.waffe(), bau = this.bau;
     if (eile && !(this.feind && this.sieht && fern < s.r - 5)) {
-      const q = Math.max(0, s.r2 * 0.7) / Math.max(d, 1);
-      if (!this.ziel || this.ziel.art !== 'zone' || this.ziel.nr !== s.nr) this.ziel = { art: 'zone', nr: s.nr, x: s.x2 + (k.x - s.x2) * q + z.von(-6, 6), z: s.z2 + (k.z - s.z2) * q + z.von(-6, 6) };
+      if (!this.ziel || this.ziel.art !== 'zone' || this.ziel.nr !== s.nr) {
+        const a = Math.atan2(k.x - s.x2, k.z - s.z2), [x, y] = this.freierPlatz(12, () => { const w = a + z.von(-1.3, 1.3), q = s.r2 * Math.sqrt(z.von(0.05, 0.85)); return [s.x2 + Math.sin(w) * q, s.z2 + Math.cos(w) * q]; }, 0.35);
+        this.ziel = { art: 'zone', nr: s.nr, x, z: y };
+      }
       this.modus = 'laufen';
-    } else if (this.feind && w) this.modus = 'kampf';
+    } else if (this.feind && w && !(t.leben < 45 && !this.sieht && r.zeit - this.gesehen > 0.8 && this.heilung() >= 0)) this.modus = 'kampf';
+    else if (this.lager > r.zeit && !this.feind && bau.turm) this.modus = 'lager';
     else if (this.feind && this.bedroht()) this.modus = 'flucht';
     else {
-      const heil = t.inv.findIndex((x) => x && HEILUNG[x.art] && r.heilbar(t, x.art));
+      const heil = this.heilung();
       if (heil >= 0 && (t.leben < 85 || t.schild < 50)) { this.modus = 'heilen'; this.heil = heil; } else {
         this.modus = 'suchen';
         const auftrag = r.krone && (w || t.splitter) && r.krone.auftrag(t);
         if (auftrag) this.ziel = auftrag;
         else if (this.horcht) this.ziel = { art: 'horchen', ...this.horcht };
-        else if (!this.ziel || !this.gueltig(this.ziel)) this.ziel = this.suchen();
+        else if (w && this.friedlich && (this.weichUhr || 0) < r.zeit && this.andere(20).length) {
+          this.weichUhr = r.zeit + z.von(6, 11);
+          this.ziel = this.streifen(28, 85);
+        } else if (!this.ziel || !this.gueltig(this.ziel)) { if (this.lagern(d)) this.modus = 'lager'; else this.ziel = this.suchen(); }
       }
     }
-    if (this.modus === 'suchen' && t.mat.holz + t.mat.stein < 60 && this.ziel?.art !== 'ernten' && this.ziel?.art !== 'krone' && z() < 0.3) {
+    if (this.modus === 'suchen' && t.mat.holz + t.mat.stein < 40 + this.k.bau * 130 && this.ziel?.art !== 'ernten' && this.ziel?.art !== 'krone' && z() < 0.3) {
       const f = r.raum.nahe(k.x - 16, k.z - 16, k.x + 16, k.z + 16).find((f) => TEILE[f.teil.t].natur && Math.abs(f.y0 - k.y) < 2);
       if (f) this.ziel = { art: 'ernten', teil: f.teil, x: f.teil.x, z: f.teil.z, bis: r.zeit + 9 };
     }
+  }
+
+  heilung() { return this.t.inv.findIndex((x) => x && HEILUNG[x.art] && this.r.heilbar(this.t, x.art)); }
+
+  lagern(d) {
+    const { r, t, z, bau } = this, k = t.k;
+    if (r.duell || r.sturm.nr < 1 || d > r.sturm.r2 * 0.9 || (this.lagerRuhe || 0) > r.zeit || !bau.bereit() || Math.hypot(k.x, k.z) < 12) return false;
+    this.lagerRuhe = r.zeit + z.von(12, 30);
+    const v = bau.vorrat(), w = z() * 6.3;
+    if (v < 60 || z() > this.k.bau * 0.75 || !bau.hochbauen(Math.sin(w), Math.cos(w), v >= 120 && z() < this.k.bau ? 2 : 1)) return false;
+    this.lager = r.zeit + z.von(14, 28);
+    this.ziel = null;
+    return true;
+  }
+
+  streifen(von, bis) {
+    const { r, t, z } = this, s = r.sturm;
+    if (r.duell) { const w = z() * 6.3, q = z.von(4, 32); return { art: 'streifen', x: Math.sin(w) * q, z: Math.cos(w) * q, bis: r.zeit + 12 }; }
+    const [x, y] = this.freierPlatz(14, () => { for (let i = 0; i < 6; i++) { const w = z() * 6.3, q = z.von(von, bis), a = t.k.x + Math.sin(w) * q, b = t.k.z + Math.cos(w) * q; if (weg(a, b, s.x2, s.z2) < Math.max(s.r2 * 0.92, 12)) return [a, b]; } const w = z() * 6.3, q = Math.sqrt(z()) * s.r2 * 0.85; return [s.x2 + Math.sin(w) * q, s.z2 + Math.cos(w) * q]; });
+    return { art: 'streifen', x, z: y, bis: r.zeit + 40 };
   }
 
   bedroht() {
@@ -178,9 +250,10 @@ export class BotHirn {
   suchen() {
     const { r, t, z } = this, k = t.k;
     let b = null, bw = 75;
-    const waffen = t.inv.filter((x) => x && WAFFEN[x.art]).length, voll = !t.inv.includes(null);
+    const l = this.andere(85), waffen = t.inv.filter((x) => x && WAFFEN[x.art]).length, voll = !t.inv.includes(null);
     const pr = (o, w, was) => {
-      const d = Math.hypot(o.x - k.x, (o.y - k.y) * 2.5, o.z - k.z) * w;
+      let d = Math.hypot(o.x - k.x, (o.y - k.y) * 2.5, o.z - k.z) * w;
+      if (d < bw) d *= 1 + this.enge(o.x, o.z, l) * (waffen ? 1.6 : 0.6);
       if (d < bw && (this.gemieden.get(o.id) || 0) < r.zeit && Math.hypot(o.x - r.sturm.x, o.z - r.sturm.z) < r.sturm.r - 4) { bw = d; b = was(o, d); }
     };
     for (const o of r.beute.values()) {
@@ -192,10 +265,7 @@ export class BotHirn {
     }
     for (const c of r.truhen) if (!c.auf) pr(c, 0.6, (q, d) => ({ art: 'truhe', id: q.id, o: q, x: q.x, y: q.y, z: q.z + 0.9, bis: r.zeit + 8 + d / 3 }));
     if (b) return b;
-    const s = r.sturm, o = z.aus(r.welt.orte.filter((q) => q.id !== 'spiegelsee' && !q.geheim));
-    if (Math.hypot(o.x - s.x2, o.z - s.z2) < s.r2) return { art: 'ort', x: o.x + z.von(-o.r, o.r) * 0.6, z: o.z + z.von(-o.r, o.r) * 0.6, bis: r.zeit + 60 };
-    const w = z() * 6.3, d = Math.sqrt(z()) * s.r2 * 0.8;
-    return { art: 'streifen', x: s.x2 + Math.cos(w) * d, z: s.z2 + Math.sin(w) * d, bis: r.zeit + 40 };
+    return this.streifen(45, 150);
   }
 
   wegpunkt(x, zz, y) {
@@ -220,6 +290,15 @@ export class BotHirn {
     return g.i < g.l.length ? g.l[g.i] : g.da ? [x, 0, zz] : [ax, 0, az];
   }
 
+  hin(p, gier, dt) {
+    const { r, t } = this, k = t.k;
+    if (p.q && r.zeit > (p.uhr || 0)) { p.uhr = r.zeit + r.z.von(0.7, 1.6); p.v = r.z.von(-1.1, 1.1); }
+    const x = p.x + (p.q ? p.q[1] * p.v : 0) - k.x, z = p.z + (p.q ? p.q[0] * p.v : 0) - k.z, d = Math.hypot(x, z);
+    if (d < 0.35) return 0;
+    const w = Math.atan2(x, z) - gier, c = Math.cos(w), s = Math.sin(w);
+    return (c > 0.38 ? 1 : c < -0.38 ? 2 : 0) | (s > 0.38 ? 4 : s < -0.38 ? 8 : 0);
+  }
+
   lenken(dt) {
     const { r, t, z } = this, k = t.k, e = this.eingabe;
     let tasten = 0, gier = k.gier, neig = 0;
@@ -227,9 +306,16 @@ export class BotHirn {
       const dx = this.landen[0] - k.x, dz = this.landen[1] - k.z;
       e.gier = Math.atan2(dx, dz);
       e.neig = k.gleiter ? 0 : -0.5;
-      e.t = Math.hypot(dx, dz) > 4 ? 1 : 0;
+      const d = Math.hypot(dx, dz), hoch = k.y - Math.max(0, r.welt.g.roh(k.x, k.z));
+      e.t = (d > 4 ? 1 : 0) | (!k.gleiter && !(e.t & 16) && hoch > 66 && d > 110 + (hoch - 62) * 0.5 ? 16 : 0);
       return;
     }
+    const bau = this.bau;
+    if (bau.kiste || bau.turm) {
+      const g = this.feind || this.ziel, q = this.feind ? this.feind.k : this.ziel || { x: r.sturm.x2, z: r.sturm.z2 };
+      if (this.modus === 'kampf' ? !!bau.kiste && !bau.liste.length && !bau.turm : this.modus !== 'heilen' && this.modus !== 'lager') bau.hinaus(q.x - k.x, q.z - k.z, !!g && this.modus === 'kampf');
+    }
+    tasten |= bau.schritt(dt);
     if (t.sitz) r.aussteigen(t);
     if (r.phase === 'ende') { e.t = 0; return; }
     if (t.laedt === null && t.slot && !this.feind) { const w = r.halt(t); if (w && WAFFEN[w.art] && w.mag < WAFFEN[w.art].magazin * 0.5) tasten |= 512; }
@@ -254,7 +340,12 @@ export class BotHirn {
       const nah = a ? (h.art === 'schrotflinte' ? 7 : h.art === 'mp' ? 14 : h.art === 'scharfschuetze' ? 60 : 26) : 2;
       this.seitUhr = (this.seitUhr || 0) - dt;
       if (this.seitUhr <= 0) { this.seitUhr = z.von(0.5, 1.6); this.seite = z() < 0.5 ? 4 : 8; this.hocken = z() < 0.22; }
-      if (!this.sieht) { zu(f.k.x, f.k.z, true, f.k.y); } else {
+      const zurMitte = bau.platz || bau.sprung;
+      if (zurMitte) tasten |= this.hin(zurMitte, gier, dt);
+      else if (!this.sieht) {
+        zu(f.k.x, f.k.z, true, f.k.y);
+        if (d < 9 && this.weg && !this.weg.da && this.k.bau > 0.4) { gier = Math.atan2(dx, dz); neig = 0; r.waehlen(t, 0); tasten |= 128; }
+      } else {
         tasten |= this.seite;
         if (d > nah * 1.2) tasten |= 1; else if (d < nah * 0.5) tasten |= 2;
         if (this.hocken && d > 15) tasten |= 32;
@@ -263,25 +354,30 @@ export class BotHirn {
       if (d > 18) tasten |= 256;
       if (bereit && this.sieht && a && Math.abs(winkel(gier - k.gier)) < 0.22) tasten |= 128;
       if (h && a && h.mag <= 0) tasten |= 512;
-      if (this.angst && r.zeit - this.angst < 0.6 && (this.bauRuhe || 0) < r.zeit) {
-        this.bauRuhe = r.zeit + z.von(2.5, 6);
-        const m = ['holz', 'stein', 'metall'].find((x) => t.mat[x] >= 10);
-        if (m && z() < this.k.bau) {
-          const alt = [k.gier, k.neig];
-          k.gier = Math.atan2(dx, dz); k.neig = 0;
-          r.bauen(t, 'wand', m, 0);
-          if (this.k.bau > 0.5 && t.mat[m] >= 10 && z() < 0.6) r.bauen(t, 'rampe', m, 0);
-          [k.gier, k.neig] = alt;
-        }
+      if (d > 4 && bau.bereit()) {
+        if (r.zeit - (this.angst || -9) < 0.6) { if (z() < this.k.bau) bau.deckung(dx, dz); else bau.ruhe = r.zeit + z.von(1.5, 3); } else if (this.sieht && d > 9 && d < 48 && z() < dt * this.k.bau * 0.4) bau.angriff(dx, dz);
       }
     } else if (this.modus === 'flucht' && this.feind) {
       zu(k.x * 2 - this.feind.k.x + (this.seite === 4 ? 6 : -6), k.z * 2 - this.feind.k.z);
       if (Math.hypot(this.feind.k.x - k.x, this.feind.k.z - k.z) < 3) { zu(this.feind.k.x, this.feind.k.z); r.waehlen(t, 0); tasten |= 128; }
       if (z() < dt * 0.5) this.feind = null;
     } else if (this.modus === 'heilen') {
+      if (!bau.kiste && !bau.turm && bau.bereit() && bau.vorrat() >= 40) {
+        const f = this.feind, neu = f || r.zeit - (this.angst || -99) < 14, w = z() * 6.3;
+        if (z() < (neu ? 0.4 + this.k.bau * 0.6 : this.k.bau * 0.3)) bau.einmauern(f ? f.k.x - k.x : Math.sin(w), f ? f.k.z - k.z : Math.cos(w), bau.vorrat() >= 50 && z() < this.k.bau - 0.3);
+        else bau.ruhe = r.zeit + 8;
+      }
       if (t.slot !== this.heil + 1) r.waehlen(t, this.heil + 1);
       tasten |= t.heilt ? 32 : 128;
       gier = k.gier;
+    } else if (this.modus === 'lager') {
+      gier = k.gier + dt * Math.sin(r.zeit * 0.5 + t.id) * 2.4;
+      neig = -0.12;
+      if (bau.platz) tasten |= this.hin(bau.platz, k.gier, dt);
+      if (t.slot === 0) { const w = this.waffe(); if (w) r.waehlen(t, w); }
+    } else if (bau.sprung) {
+      gier = Math.atan2(bau.sprung.x - k.x, bau.sprung.z - k.z);
+      tasten |= 65;
     } else if (this.ziel) {
       const g = this.ziel, d = Math.hypot(g.x - k.x, g.z - k.z);
       if (g.art === 'beute' && d < 2.2 && Math.abs(g.y - k.y) < 2.4) { if (!r.nehmen(t, g.id)) this.gemieden.set(g.id, r.zeit + 40); this.ziel = null; } else if (g.art === 'truhe' && d < 2.2 && Math.abs(g.y - k.y) < 2.4) { r.oeffnen(t, g.id); this.ziel = null; this.uhr = 0.8; } else if (g.art === 'ernten' && d < 2.3) {
@@ -302,7 +398,7 @@ export class BotHirn {
         this.alt = [k.x, k.z];
         this.klemmUhr = 0;
         if (this.klemmt === 1) this.sprungZeit = r.zeit + 0.1;
-        if (this.klemmt >= 2) { this.umweg = r.zeit + z.von(0.7, 1.8); this.umSeite = (z() < 0.5 ? 1 : -1) * z.von(0.8, 2.0); }
+        if (this.klemmt === 2 && this.modus !== 'lager' && bau.hinueber(gier)) { this.sprungZeit = 0; this.klemmt = 0; this.weg = null; this.wegRuhe = r.zeit + 1.2; } else if (this.klemmt >= 2) { this.umweg = r.zeit + z.von(0.7, 1.8); this.umSeite = (z() < 0.5 ? 1 : -1) * z.von(0.8, 2.0); }
         if (this.klemmt >= 4) { this.brechen = r.zeit + 2.5; }
         if (this.klemmt >= 8) { if (this.ziel?.id) this.gemieden.set(this.ziel.id, r.zeit + 60); this.ziel = null; this.klemmt = 0; }
       }

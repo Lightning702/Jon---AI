@@ -5,7 +5,7 @@ import { TEILE, BAUFORM, STOFFE, BAUSTOFF } from '../gemeinsam/teile.js';
 import { neuerKoerper, schritt, DT, TASTE, kameraOrt, koerperhoehe, blick } from '../gemeinsam/bewegung.js';
 import { FELDER, erlaubt, felder, maskeVon, wegFelder, wegWeiter, wegZahl } from '../gemeinsam/umbau.js';
 import { umbauraster } from './szene/umbauraster.js';
-import { bauplatz, darfBauen, bauschluessel } from '../gemeinsam/bauen.js';
+import { bauplatz, darfBauen, bauschluessel, heben } from '../gemeinsam/bauen.js';
 import { FAHRZEUGE, fahren } from '../gemeinsam/fahrzeuge.js';
 import { WAFFEN, HEILUNG, STUFEN, WARE, MUNITION, STOFFNAME, KRONE, MODI } from '../gemeinsam/katalog.js';
 import { Himmel, WETTER } from './szene/himmel.js';
@@ -88,7 +88,7 @@ export class Spiel {
     this.laeuft = false;
     this.kamera = new THREE.PerspectiveCamera(68, 1, 0.08, 1700);
     this.tasten = new Set();
-    for (const [e, f] of Object.entries({ b: 'bild', schuss: 'schuss', weg: 'weg', teil: 'teil', aendern: 'aendern', aus: 'aus', knall: 'knall', hieb: 'hieb', truhe: 'truhe', kapsel: 'kapsel', landung: 'landung', traf: 'traf', getroffen: 'getroffen', ernte: 'ernte', punkte: 'punkte', nahm: 'nahm', sturm: 'sturmMeldung', sturmzieht: 'sturmZieht', sieg: 'sieg', ergebnis: 'ergebnis', start: 'startMeldung', splitter: 'splitter', krone: 'krone', wieder: 'wieder', zurueck: 'zurueck', teilhp: 'teilhp', aufgaben: 'aufgaben', griff: 'griff', duell: 'duell', duellpunkt: 'duellpunkt' })) netz.auf(e, (m) => this.laeuft && this['m_' + f]?.(m));
+    for (const [e, f] of Object.entries({ b: 'bild', schuss: 'schuss', weg: 'weg', teil: 'teil', aendern: 'aendern', aus: 'aus', knall: 'knall', hieb: 'hieb', truhe: 'truhe', kapsel: 'kapsel', landung: 'landung', traf: 'traf', getroffen: 'getroffen', ernte: 'ernte', punkte: 'punkte', nahm: 'nahm', sturm: 'sturmMeldung', sturmzieht: 'sturmZieht', sieg: 'sieg', ergebnis: 'ergebnis', start: 'startMeldung', splitter: 'splitter', krone: 'krone', wieder: 'wieder', zurueck: 'zurueck', teilhp: 'teilhp', aufgaben: 'aufgaben', spielpass: 'spielpass', griff: 'griff', duell: 'duell', duellpunkt: 'duellpunkt' })) netz.auf(e, (m) => this.laeuft && this['m_' + f]?.(m));
     this.eingabenHoeren();
   }
 
@@ -228,7 +228,8 @@ export class Spiel {
   }
 
   m_teil(m) {
-    const t = this.teilDazu(m.t), s = TEILE[t.t].stoff;
+    const t = this.teilDazu(m.t), s = TEILE[t.t].stoff, k = this.k;
+    if (m.wer === this.m.id && this.ich && !this.ich.sitz && k.modus === 'fuss') { const vor = [k.x, k.y, k.z]; if (heben(k, t, this.raum, m.h)) this.nachgleiten(vor); }
     spiele('bau', { x: t.x, y: t.y + 1, z: t.z }, 60, s);
     this.effekte.wolke([t.x, t.y + 0.3, t.z], 6, { farbe: { holz: '#e0b070', stein: '#c8c4bc', metall: '#bcd0e0' }[s], gr: 0.4, gr2: 1.1, t: 0.5, a: 0.4, brems: 3 }, 3, 0.6);
   }
@@ -268,6 +269,7 @@ export class Spiel {
   m_getroffen(m) { if (m.art !== 'sturm') { spiele('autsch'); this.wackeln = Math.max(this.wackeln || 0, 0.5); } this.hud.getroffen(m, this.gier, this.k); }
   m_ernte(m) { this.hud.ernte(m); }
   m_punkte(m) { this.hud.punkte(m); spiele('punkte'); }
+  m_spielpass(m) { this.hud.spielpass(m); }
   m_aufgaben(m) { for (const a of m.l) this.hud.punkte({ p: a.lohn, text: 'Herausforderung: ' + a.name }); }
   m_nahm(m) { spiele('nehmen'); this.hud.meldung(m); }
   m_sturmMeldung(m) { if (m.nr > 0 || this.m.modus !== 'uebung') this.hud.ansage(m.nr === 0 ? 'Der Sturm erwacht' : 'Neue Schutzzone', 'Auf der Karte weiß umrandet'); }
@@ -416,8 +418,12 @@ export class Spiel {
     }
     for (const w of this.wagen.values()) w.sim = null;
     for (const e of this.offen) schritt(k, e, this.raum);
-    const d = [vor[0] - k.x, vor[1] - k.y, vor[2] - k.z], l = Math.hypot(...d);
-    if (l > 3) this.fehler.set(0, 0, 0); else if (l > 0.001) { this.fehler.x += d[0]; this.fehler.y += d[1]; this.fehler.z += d[2]; this.alt.x -= d[0]; this.alt.y -= d[1]; this.alt.z -= d[2]; }
+    this.nachgleiten(vor);
+  }
+
+  nachgleiten(vor) {
+    const k = this.k, d = [vor[0] - k.x, vor[1] - k.y, vor[2] - k.z], l = Math.hypot(...d);
+    if (l > 3.6) this.fehler.set(0, 0, 0); else if (l > 0.001) { this.fehler.x += d[0]; this.fehler.y += d[1]; this.fehler.z += d[2]; this.alt.x -= d[0]; this.alt.y -= d[1]; this.alt.z -= d[2]; }
   }
 
   beuteDazu([id, art, x, y, z, stufe, menge]) {
@@ -438,7 +444,7 @@ export class Spiel {
   eingabenHoeren() {
     const lw = this.buehne.r.domElement;
     const runter = (code) => { if (this.tasten.has(code)) return; this.tasten.add(code); this.taste(code); };
-    const hoch = (code) => { this.tasten.delete(code); if (this.laeuft && passt('emote', code)) this.hud.rad(false); };
+    const hoch = (code) => { this.tasten.delete(code); if (!this.laeuft) return; if (passt('emote', code)) this.hud.rad(false); if (this.umbau && passt('feuer', code)) this.umbauLoslassen(); };
     addEventListener('keydown', (e) => {
       if (!this.laeuft || this.hud.schreibt() || !document.querySelector('#reglerfenster').hidden) return;
       if (alleTasten().has(e.code) || e.code === 'Slash') e.preventDefault();
@@ -505,6 +511,7 @@ export class Spiel {
     for (let i = 1; i <= 5; i++) if (p('slot' + i)) { this.bauAus(); n.sagen({ a: 'slot', i }); return; }
     if (this.k.modus !== 'fuss' || this.ich.sitz) return;
     if (this.umbau) {
+      if (p('feuer')) return this.umbauWahl(this.umbauFeld());
       if (p('bestaetigen') || p('bearbeiten')) return this.umbauFertig();
       if (p('zurueckbau')) return this.umbauLeeren();
       if (p('drehen') && this.umbau.t.form === 'rampe') { this.umbau.d = (this.umbau.d + 1) % 4; spiele('klick'); return; }
@@ -557,7 +564,39 @@ export class Spiel {
     this.raster = null;
   }
 
-  umbauLeeren() { this.umbau.weg = []; this.umbau.zug = null; spiele('klick'); }
+  umbauLeeren() {
+    Object.assign(this.umbau, { weg: [], zug: null });
+    spiele('klick');
+    if (einstellungen().umbauLos) this.umbauFertig();
+  }
+
+  umbauFeld() {
+    this.raster.rotation.y = (this.umbau.d * Math.PI) / 2;
+    this.raster.updateMatrixWorld(true);
+    ZIELER.set(this.kamera.position, V1.set(...blick(this.gier, this.neig)));
+    ZIELER.far = 12;
+    return ZIELER.intersectObjects(this.raster.children, false)[0]?.object.userData.feld ?? -1;
+  }
+
+  umbauWahl(i) {
+    const u = this.umbau;
+    if (i < 0) return;
+    if (u.t.form === 'rampe') {
+      if (!u.zug) Object.assign(u, { zug: 'weg', weg: [i] }); else if (wegWeiter(u.weg, i)) u.weg.push(i); else return;
+    } else {
+      u.zug ||= u.weg.includes(i) ? 'zu' : 'auf';
+      if (u.weg.includes(i) !== (u.zug === 'zu')) return;
+      u.weg = u.zug === 'zu' ? u.weg.filter((q) => q !== i) : [...u.weg, i];
+    }
+    spiele('klick');
+  }
+
+  umbauLoslassen() {
+    const u = this.umbau;
+    if (!u.zug) return;
+    u.zug = null;
+    if (u.t.form === 'rampe' && u.weg.length < 2) u.weg = []; else if (einstellungen().umbauLos) this.umbauFertig();
+  }
 
   umbauFertig() {
     const u = this.umbau, f = u.t.form, v = f === 'rampe' ? wegZahl(u.weg) : u.weg.reduce((s, q) => s | (1 << q), 0);
@@ -569,23 +608,10 @@ export class Spiel {
   umbauBild() {
     const u = this.umbau, t = u.t, treppe = t.form === 'rampe';
     if (this.raum.teile.get(t.id)?.t !== t || Math.hypot(t.x - this.k.x, t.z - this.k.z) > 6.8 || this.k.modus !== 'fuss' || this.ich?.sitz || this.tot) return this.umbauAus();
-    this.raster.rotation.y = (u.d * Math.PI) / 2;
-    this.raster.updateMatrixWorld(true);
-    ZIELER.set(this.kamera.position, V1.set(...blick(this.gier, this.neig)));
-    ZIELER.far = 12;
-    const i = ZIELER.intersectObjects(this.raster.children, false)[0]?.object.userData.feld ?? -1;
-    if (this.an('feuer')) {
-      if (i >= 0 && treppe) {
-        if (!u.zug) { u.zug = true; u.weg = [i]; spiele('klick'); } else if (wegWeiter(u.weg, i)) { u.weg.push(i); spiele('klick'); }
-      } else if (i >= 0) {
-        u.zug ||= u.weg.includes(i) ? 'zu' : 'auf';
-        if (u.weg.includes(i) === (u.zug === 'zu')) { u.weg = u.zug === 'zu' ? u.weg.filter((q) => q !== i) : [...u.weg, i]; spiele('klick'); }
-      }
-    } else if (u.zug) {
-      u.zug = null;
-      if (treppe && u.weg.length < 2) u.weg = [];
-      if (einstellungen().umbauLos) return this.umbauFertig();
-    }
+    const i = this.umbauFeld();
+    if (this.an('feuer')) this.umbauWahl(i);
+    else if (u.zug) this.umbauLoslassen();
+    if (!this.umbau) return;
     for (const f of this.raster.children) {
       const q = f.userData.feld, n = u.weg.indexOf(q), m = f.material;
       if (treppe) { m.color.setHSL(0.58 - Math.max(0, n) * 0.07, 1, n < 0 ? 0.55 : 0.62 + n * 0.06); m.opacity = n < 0 ? 0.34 : 0.72; } else { m.color.set(n < 0 ? 0x2f8dff : 0xeaf6ff); m.opacity = n < 0 ? 0.5 : 0.16; }
@@ -595,8 +621,9 @@ export class Spiel {
 
   setzen() {
     if (!this.bau || !this.baugut) return;
-    this.netz.sagen({ a: 'bau', f: this.bau, s: this.baustoff, d: this.baudreh });
-    this.bauuhr = 0.13;
+    const p = this.bauort;
+    this.netz.sagen({ a: 'bau', f: this.bau, s: this.baustoff, d: this.baudreh, p: [p.x, p.y, p.z, p.d], h: p.hoch ? 1 : 0 });
+    this.bauuhr = p.hoch ? 0.32 : 0.13;
   }
 
   eingabe() {
@@ -671,13 +698,13 @@ export class Spiel {
     this.himmel.folgen(this.kamera, ziel, dt);
     this.insel.bild(this.kamera, ziel, dt);
     const s = this.sturm;
-    let drin = false;
-    if (s && this.phase !== 'lobby') { this.insel.sturm(s.x, s.z, s.r); drin = Math.hypot(ziel.x - s.x, ziel.z - s.z) > s.r && !this.flug?.[4]; }
+    const wach = s && this.phase === 'kampf' && !this.flug?.[4] && !['uebung', 'duell'].includes(this.m.modus), drin = wach && Math.hypot(ziel.x - s.x, ziel.z - s.z) > s.r;
+    if (s && this.phase !== 'lobby') this.insel.sturm(s.x, s.z, s.r);
     this.effekte.bild(this.kamera, dt, this.himmel.w.regen > 0, ziel);
-    const kf = Math.hypot(this.kamera.position.x - (s?.x || 0), this.kamera.position.z - (s?.z || 0)) > (s?.r ?? 999);
-    const nw = this.himmel.w, zd = kf && !this.flug?.[4] ? 0.012 : Math.max(nw.nebel, 0.55 / einstellungen().sicht) * (this.kamera.position.y > 60 ? 0.35 : 1), mix = 1 - Math.exp(-dt * 3);
+    const kf = wach && Math.hypot(this.kamera.position.x - s.x, this.kamera.position.z - s.z) > s.r;
+    const nw = this.himmel.w, zd = kf ? (this.k.modus === 'luft' ? 0.0035 : 0.012) : Math.max(nw.nebel, 0.55 / einstellungen().sicht) * (this.kamera.position.y > 60 ? 0.35 : 1), mix = 1 - Math.exp(-dt * 3);
     this.szene.fog.density += (zd - this.szene.fog.density) * mix;
-    this.szene.fog.color.lerp(FA.set(kf && !this.flug?.[4] ? '#7a5fc8' : nw.horizont), mix);
+    this.szene.fog.color.lerp(FA.set(kf ? '#7a5fc8' : nw.horizont), mix);
     dauerton('sturm', s && this.phase === 'kampf' | this.phase === 'flug' ? Math.max(drin ? 0.35 : 0, 0.3 * Math.max(0, 1 - Math.abs(Math.hypot(ziel.x - s.x, ziel.z - s.z) - s.r) / 45)) : 0);
     dauerton('regen', nw.regen * 0.05);
     dauerton('wind', this.k.modus === 'luft' && this.ich && !this.flug?.[4] ? (this.k.gleiter ? 0.12 : 0.34) : 0.02);
@@ -842,7 +869,7 @@ export class Spiel {
 
   bauvorschau(dt) {
     if (!this.ich || this.ich.sitz || this.k.modus !== 'fuss') return this.bauAus();
-    const k = { ...this.k, gier: +this.gier.toFixed(4), neig: +this.neig.toFixed(4) }, p = bauplatz(k, this.bau, this.baudreh, this.raum), g = this.geist;
+    const k = { ...this.k, gier: +this.gier.toFixed(4), neig: +this.neig.toFixed(4) }, p = (this.bauort = bauplatz(k, this.bau, this.baudreh, this.raum, this.plan)), g = this.geist;
     const stoff = this.ich.mat[STOFFE.indexOf(this.baustoff)] >= BAUSTOFF[this.baustoff].kosten;
     this.baugut = darfBauen(p, this.bau, this.raum, this.plan) && stoff;
     g.geometry = TEILGEO[`s_${this.bau}_${this.baustoff}`];

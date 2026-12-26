@@ -164,7 +164,8 @@ export class Kronenjagd {
     }
     if (t.splitter >= KRONE.splitter) { const w = Math.atan2(t.k.z, t.k.x); return { art: 'krone', x: Math.cos(w) * 4.6, z: Math.sin(w) * 4.6, y: this.y }; }
     let b = null, bd = 260;
-    for (const o of this.splitter.values()) { const d = Math.hypot(o.x - t.k.x, o.z - t.k.z); if (d < bd && (t.hirn.gemieden.get(o.id) || 0) < r.zeit) { bd = d; b = o; } }
+    const andere = r.lebend.filter((p) => p.jaeger && p !== t && p.team !== t.team && p.hirn.ziel?.art === 'krone');
+    for (const o of this.splitter.values()) { const d = Math.hypot(o.x - t.k.x, o.z - t.k.z); if (d < bd && !andere.some((p) => p.hirn.ziel.id === o.id && Math.hypot(o.x - p.k.x, o.z - p.k.z) < d) && (t.hirn.gemieden.get(o.id) || 0) < r.zeit) { bd = d; b = o; } }
     return b && { art: 'krone', id: b.id, x: b.x, y: b.y, z: b.z };
   }
 

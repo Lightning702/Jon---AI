@@ -132,10 +132,10 @@ export class Raum {
     return getroffen;
   }
 
-  decke(x, z, y, r, h) {
+  decke(x, z, y, r, h, ohne = null) {
     let d = 1e9;
     for (const f of this.nahe(x - r * 0.7, z - r * 0.7, x + r * 0.7, z + r * 0.7, TMP1)) {
-      if (f.art === 'glas') continue;
+      if (f.art === 'glas' || f.teil === ohne) continue;
       if (f.teil.v && (f.art === 'rampe' || f.art === 'spitze') && (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1)) continue;
       const u = f.art === 'rampe' || f.art === 'spitze' ? Raum.flaeche(f, x, z) - 0.15 : f.y0;
       if (u > y + 0.6 && u < d) d = u;
