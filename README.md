@@ -6,6 +6,8 @@
 
 **Ein Assistent, der nicht nur redet, sondern deinen PC wirklich bedient.**
 
+**Neu in 4.67.1:** STURMKRONE hat jetzt einen Spielpass. Für 1000 Punkte aus dem Spiel gibt es auf 30 Stufen sechs exklusive Skins und dazu Emotes, Fahrzeuge, Gleiter und mehr. Nichts davon steht im Item-Shop. Mit dem Entwicklercode bestimmst du selbst, was im Shop und im Spielpass ist. Außerdem fehlen Inventar und Fadenkreuz nicht mehr, Bearbeiten braucht nur noch einen Druck auf G, und die Bots verteilen sich besser und bauen selbst.
+
 **Neu in 4.66.9:** STURMKRONE, ein neues Battle Royale mit Bauen und Bearbeiten: Fenster, Türen, Bodenlöcher und Wendeltreppen, dazu die Kronenjagd, 1 gegen 1, Fahrzeuge und eigene Outfits. ECHO ist ein ganz neues Horrorspiel in einer verlassenen Klinik, die Blockwelt, STARFALL, AETHERIA und der Katzenhof sind grundlegend überarbeitet.
 
 **Neu in 4.66.8:** Ollama-Modelle direkt vom USB-Stick: In den Einstellungen unter Ollama das Laufwerk wählen, zum Beispiel D:\, und Jon zeigt alle Modelle darauf – ohne sie auf den PC zu kopieren, auch einzelne .gguf-Dateien. Dazu sieben neue Bild-KIs im Studio (ComfyUI, AI Horde, Hugging Face, Black Forest Labs, xAI Grok, Ideogram, Recraft, DeepInfra) und ein Unzensiert-Schalter, der für die ganze App samt Terminal gilt.
@@ -22,7 +24,7 @@
 
 **Jon aktualisieren, ohne etwas zu verlieren:** Doppelklick auf `jon-aktualisieren.bat` im Jon-Ordner. Deine eigenen Dateien und Änderungen bleiben erhalten; ändert die neue Version eine Datei, die du selbst bearbeitet hast, bricht das Update ab, ohne etwas anzufassen.
 
-[![Version](https://img.shields.io/badge/Version-4.66.9-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-4.67.1-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&labelColor=0b0b0f&logo=windows&logoColor=white)](https://getjon.info)
 [![Lizenz](https://img.shields.io/badge/Lizenz-MIT-8fd05a?style=for-the-badge&labelColor=0b0b0f)](LICENSE)
 [![Herausgeber](https://img.shields.io/badge/Herausgeber-FelWorks-f5d67b?style=for-the-badge&labelColor=0b0b0f)](https://getjon.info)
@@ -65,7 +67,7 @@ einen 6-stelligen Code, STURMKRONE gegen Bots oder Spieler im selben Netz.
 <tr>
 <td colspan="2" align="center">
 <img src="website/spiele/sturmkrone.jpg" alt="STURMKRONE — Battle Royale mit Bauen" width="100%">
-<br><b>STURMKRONE</b><br><sub>Battle Royale mit Bauen und Bearbeiten · Kronenjagd · 1 gegen 1</sub>
+<br><b>STURMKRONE</b><br><sub>Battle Royale mit Bauen und Bearbeiten · Kronenjagd · 1 gegen 1 · Spielpass</sub>
 </td>
 </tr>
 <tr>
@@ -302,7 +304,7 @@ Jon, wenn Jon läuft, und funktioniert mit FelWorks auch ohne API-Schlüssel. Me
   Cozy-Modus rosa. Er hat — wie der große Jon — seine eigene Persönlichkeit und
   Familiengeschichte. Ein-/Ausblenden mit `Strg+Alt+K`
 - **Spiele (FelWorks Game Collection)** — **STURMKRONE** (Battle Royale mit Bauen,
-  Bearbeiten und Kronenjagd), **ECHO** (Horror aus der Ich-Sicht:
+  Bearbeiten, Kronenjagd und Spielpass), **ECHO** (Horror aus der Ich-Sicht:
   vom Parkdeck hinunter in eine verlassene Klinik, zwei Enden), **AETHERIA** (Fantasy-Open-World-RPG mit Dörfern,
   Aufträgen und Weltkarte), **STARFALL** (Echtzeit-Simulation eines rotierenden Schwarzen
   Lochs), die **Harmonischen Inseln** (ruhiges Aufbauspiel auf einem schwebenden Archipel)

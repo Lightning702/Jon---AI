@@ -18,7 +18,7 @@ export class Effekte {
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'attribute vec4 ort,fb;attribute vec2 mehr;varying vec2 vU;varying vec4 vF;varying float vA;void main(){vU=position.xy*2.0;vF=fb;vA=mehr.y;float c=cos(mehr.x),s=sin(mehr.x);vec4 p=viewMatrix*vec4(ort.xyz,1.0);p.xy+=mat2(c,-s,s,c)*position.xy*ort.w;gl_Position=projectionMatrix*p;}',
       fragmentShader: `varying vec2 vU;varying vec4 vF;varying float vA;void main(){float r=length(vU),a;float art=floor(vA+0.5);
-        if(art<0.5)a=smoothstep(1.0,0.35,r);else if(art<1.5){a=smoothstep(1.0,0.0,r);a*=a;}else if(art<2.5)a=step(max(abs(vU.x),abs(vU.y)),0.82);else if(art<3.5)a=smoothstep(1.0,0.86,r)*smoothstep(0.6,0.84,r);else{float w=atan(vU.y,vU.x);a=smoothstep(0.02,-0.02,r-(0.45+0.4*cos(w*5.0)));}
+        if(art<0.5)a=smoothstep(1.0,0.35,r);else if(art<1.5){a=smoothstep(1.0,0.0,r);a*=a;}else if(art<2.5)a=step(max(abs(vU.x),abs(vU.y)),0.82);else if(art<3.5)a=smoothstep(1.0,0.86,r)*smoothstep(0.6,0.84,r);else if(art<4.5){float w=atan(vU.y,vU.x);a=smoothstep(0.02,-0.02,r-(0.45+0.4*cos(w*5.0)));}else{float k=(vU.y+0.95)/1.1,o=abs(vU.x-mix(-0.2,0.24,(vU.y+0.12)/1.07))-0.2,u=abs(vU.x-mix(-0.24,0.2,k))-0.26*k;a=max(smoothstep(0.04,-0.04,o)*step(-0.12,vU.y)*step(vU.y,0.95),smoothstep(0.04,-0.04,u)*step(-0.95,vU.y)*step(vU.y,0.15));}
         if(a<0.01)discard;vec3 c=vF.rgb;a*=vF.a;float gl=art>0.5&&art<1.5?0.0:1.0;gl_FragColor=vec4(c*a,a*gl);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -39,7 +39,12 @@ export class Effekte {
     this.trummnetz.frustumCulled = false;
     this.trummnetz.castShadow = true;
     this.trummnetz.setColorAt(0, C.set('#fff'));
-    szene.add(this.spurnetz, this.trummnetz);
+    this.blitze = [];
+    this.blitznetz = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 3.1, 3.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 160);
+    this.blitznetz.count = 0;
+    this.blitznetz.frustumCulled = false;
+    this.blitznetz.renderOrder = 9;
+    szene.add(this.spurnetz, this.trummnetz, this.blitznetz);
     this.licht = new THREE.PointLight(0xffb060, 0, 16, 1.6);
     szene.add(this.licht);
     const rg = new THREE.BufferGeometry(), rp = new Float32Array(900 * 6);
@@ -64,6 +69,18 @@ export class Effekte {
 
   spur(a, b, dick = 0.028) {
     if (this.spuren.length < 90) this.spuren.push({ a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), t: 0.13, dick });
+  }
+
+  zacken(a, b, teile, streu, dick, t) {
+    let v = new THREE.Vector3(...a);
+    const e = new THREE.Vector3(...b), l = [v];
+    for (let i = 1; i <= teile; i++) {
+      const w = new THREE.Vector3(...a).lerp(e, i / teile), s = i === teile ? 0 : streu;
+      w.x += (Math.random() - 0.5) * s; w.y += (Math.random() - 0.5) * s * 0.5; w.z += (Math.random() - 0.5) * s;
+      if (this.blitze.length < 160) this.blitze.push({ a: v, b: w, t, T: t, dick: dick * (1.25 - (0.5 * i) / teile) });
+      l.push(v = w);
+    }
+    return l;
   }
 
   muendung(p, gross = 1) {
@@ -95,7 +112,17 @@ export class Effekte {
 
   landung(p, art) {
     const s = { t: 0.9, brems: 2 }, q = [p[0], p[1] + 0.15, p[2]];
-    if (art === 'land_blitz') { for (let i = 0; i < 14; i++) this.teilchen(p[0] + (Math.random() - 0.5) * 0.5, p[1] + i * 0.8, p[2] + (Math.random() - 0.5) * 0.5, 0, 0, 0, { farbe: '#bfe6ff', art: 1, gr: 1.3, gr2: 0.2, t: 0.35, a: 2 }); this.wolke(q, 16, { farbe: ['#8fd0ff', '#fff'], art: 1, gr: 0.24, gr2: 0.05, a: 2, ...s }, 6, 2); this.licht.position.set(p[0], p[1] + 2, p[2]); this.licht.color.set(0x90c8ff); this.licht.intensity = 60; this.licht.distance = 30; } else if (art === 'land_feuer') { for (let i = 0; i < 30; i++) { const w = (i / 30) * 6.28; this.teilchen(p[0] + Math.cos(w), p[1] + 0.1, p[2] + Math.sin(w), Math.cos(w) * 3.4, 1.6, Math.sin(w) * 3.4, { farbe: i % 2 ? '#ff7a2a' : '#ffc040', art: 1, gr: 0.8, gr2: 0.15, t: 0.7, a: 1.8, brems: 2 }); } } else if (art === 'land_blumen') this.wolke(q, 34, { farbe: ['#ff9ac8', '#ffd0e4', '#ff6aa8', '#fff2a8'], art: 4, gr: 0.24, gr2: 0.2, t: 2, schwer: 2.4, dreh: 3, brems: 1 }, 3.6, 3.6); else if (art === 'land_konfetti') this.wolke(q, 44, { farbe: ['#ff4a5a', '#ffd84a', '#4ab8ff', '#6ade6a', '#c86aff'], art: 2, gr: 0.12, gr2: 0.1, t: 1.9, schwer: 4, dreh: 8, brems: 1 }, 4, 5); else if (art === 'land_sterne') { this.wolke(q, 34, { farbe: ['#ffe9a0', '#fff', '#ffd060'], art: 4, gr: 0.3, gr2: 0.05, t: 1.7, schwer: 1.4, dreh: 4, brems: 1 }, 4, 3.4); this.teilchen(...q, 0, 0, 0, { farbe: '#ffe9a0', art: 1, gr: 3, gr2: 6, t: 0.4, a: 1 }); } else this.wolke(q, 14, { farbe: '#cbb892', gr: 0.5, gr2: 1.5, a: 0.5, ...s }, 3.4, 0.5);
+    if (art === 'land_donner') {
+      for (let k = 0; k < 6; k++) {
+        const w = k * 1.2566 + 0.3, r = k ? 1.9 : 0, x = p[0] + Math.cos(w) * r, z = p[2] + Math.sin(w) * r;
+        const l = this.zacken([p[0] + Math.cos(w) * r * 0.35, p[1] + (k ? 6 + k * 0.5 : 13), p[2] + Math.sin(w) * r * 0.35], [x, p[1], z], k ? 12 : 22, k ? 0.55 : 0.75, k ? 0.022 : 0.06, 0.34 + k * 0.07);
+        if (k) this.zacken(l[7].toArray(), [x + Math.cos(w + 0.6) * 1.3, p[1] + 1.2, z + Math.sin(w + 0.6) * 1.3], 6, 0.35, 0.014, 0.3 + k * 0.06);
+        this.teilchen(x, p[1] + 0.2, z, 0, 0, 0, { farbe: '#8ff0ff', art: 1, gr: k ? 0.9 : 2.2, gr2: 0.3, t: 0.4, a: k ? 0.9 : 1.3 });
+      }
+      for (let i = 0; i < 36; i++) { const w = (i / 36) * 6.283, g = i % 4 === 0; this.teilchen(p[0] + Math.cos(w) * 0.5, p[1] + 0.12, p[2] + Math.sin(w) * 0.5, Math.cos(w) * (g ? 3.6 : 5.4), g ? 4.2 : 0.7, Math.sin(w) * (g ? 3.6 : 5.4), { farbe: g ? '#ffd65a' : '#72ecff', art: g ? 5 : 1, gr: g ? 0.46 : 0.24, gr2: g ? 0.3 : 0.06, t: g ? 1.1 : 0.8, a: g ? 1 : 1.8, brems: 2.6, schwer: g ? 7 : 0 }); }
+      this.teilchen(q[0], q[1], q[2], 0, 0, 0, { farbe: '#a8f4ff', art: 3, gr: 0.6, gr2: 9, t: 0.55, a: 0.9 });
+      this.licht.position.set(p[0], p[1] + 2.4, p[2]); this.licht.color.set(0x72ecff); this.licht.intensity = 90; this.licht.distance = 38;
+    } else if (art === 'land_blitz') { this.zacken([p[0], p[1] + 11, p[2]], p, 18, 0.7, 0.05, 0.38); this.teilchen(p[0], p[1] + 0.2, p[2], 0, 0, 0, { farbe: '#bfe6ff', art: 1, gr: 1.7, gr2: 0.2, t: 0.35, a: 1.2 }); this.wolke(q, 16, { farbe: ['#8fd0ff', '#fff'], art: 1, gr: 0.24, gr2: 0.05, a: 2, ...s }, 6, 2); this.licht.position.set(p[0], p[1] + 2, p[2]); this.licht.color.set(0x90c8ff); this.licht.intensity = 60; this.licht.distance = 30; } else if (art === 'land_feuer') { for (let i = 0; i < 30; i++) { const w = (i / 30) * 6.28; this.teilchen(p[0] + Math.cos(w), p[1] + 0.1, p[2] + Math.sin(w), Math.cos(w) * 3.4, 1.6, Math.sin(w) * 3.4, { farbe: i % 2 ? '#ff7a2a' : '#ffc040', art: 1, gr: 0.8, gr2: 0.15, t: 0.7, a: 1.8, brems: 2 }); } } else if (art === 'land_blumen') this.wolke(q, 34, { farbe: ['#ff9ac8', '#ffd0e4', '#ff6aa8', '#fff2a8'], art: 4, gr: 0.24, gr2: 0.2, t: 2, schwer: 2.4, dreh: 3, brems: 1 }, 3.6, 3.6); else if (art === 'land_konfetti') this.wolke(q, 44, { farbe: ['#ff4a5a', '#ffd84a', '#4ab8ff', '#6ade6a', '#c86aff'], art: 2, gr: 0.12, gr2: 0.1, t: 1.9, schwer: 4, dreh: 8, brems: 1 }, 4, 5); else if (art === 'land_sterne') { this.wolke(q, 34, { farbe: ['#ffe9a0', '#fff', '#ffd060'], art: 4, gr: 0.3, gr2: 0.05, t: 1.7, schwer: 1.4, dreh: 4, brems: 1 }, 4, 3.4); this.teilchen(...q, 0, 0, 0, { farbe: '#ffe9a0', art: 1, gr: 3, gr2: 6, t: 0.4, a: 1 }); } else this.wolke(q, 14, { farbe: '#cbb892', gr: 0.5, gr2: 1.5, a: 0.5, ...s }, 3.4, 0.5);
   }
 
   verschwinden(p) {
@@ -130,6 +157,11 @@ export class Effekte {
       O.position.copy(s.a).lerp(s.b, von); O.lookAt(s.b); O.scale.set(s.dick, s.dick, Math.max(0.1, len)); O.updateMatrix(); this.spurnetz.setMatrixAt(n++, O.matrix);
     }
     this.spurnetz.count = n;
+    n = 0;
+    this.blitze = this.blitze.filter((s) => (s.t -= dt) > 0);
+    for (const s of this.blitze) { const d = s.dick * Math.min(1, (s.t / s.T) * 1.8) * (0.65 + Math.random() * 0.5); O.position.copy(s.a); O.lookAt(s.b); O.scale.set(d, d, s.a.distanceTo(s.b) * 1.03); O.updateMatrix(); this.blitznetz.setMatrixAt(n++, O.matrix); }
+    this.blitznetz.count = n;
+    if (n) this.blitznetz.instanceMatrix.needsUpdate = true;
     if (n) this.spurnetz.instanceMatrix.needsUpdate = true;
     n = 0;
     this.trumm = this.trumm.filter((s) => (s.t -= dt) > 0);

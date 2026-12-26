@@ -11,7 +11,9 @@ const WURZEL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'oe
 const ARTEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const FEST = ['index.html', 'spiel.js', 'stil.css', 'fahrzeugmasse.json'];
-const stempel = () => ['../oeffentlich/spiel.js', 'start.js', 'halle.js', 'konten.js', 'runde.js', 'bots.js', '../gemeinsam/welt.js', '../gemeinsam/katalog.js', '../gemeinsam/bewegung.js'].map((d) => { try { return fs.statSync(path.join(path.dirname(fileURLToPath(import.meta.url)), d)).mtimeMs; } catch { return 0; } }).join();
+const HIER = path.dirname(fileURLToPath(import.meta.url));
+const zeitpunkt = (d) => { try { return fs.statSync(d).mtimeMs; } catch { return 0; } };
+const stempel = () => [path.join(WURZEL, 'spiel.js'), ...[HIER, path.join(HIER, '..', 'gemeinsam')].flatMap((o) => { try { return fs.readdirSync(o).filter((d) => d.endsWith('.js')).sort().map((d) => path.join(o, d)); } catch { return []; } })].map(zeitpunkt).join();
 
 export function starten({ port = 8770, adresse = '127.0.0.1', daten, warten, wartenPrivat } = {}) {
   const konten = new Konten(daten);

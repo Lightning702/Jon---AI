@@ -44,7 +44,7 @@ let SCHIRM = null;
 export const dingstoff = () => waffenstoff('lack_keiner');
 
 const GRIFFLAGE = { rostbart: [1.3, 0.05, 0.2] };
-const RUECKENLAGE = { astronaut_jj: -0.34, astronaut: -0.26, goldritter: -0.24, sonnenklinge: -0.21, rostbart: -0.26, jaro: -0.2, rubina: -0.13, leander: -0.15 };
+const RUECKENLAGE = { astronaut_jj: -0.34, astronaut: -0.26, goldritter: -0.24, sonnenklinge: -0.21, rostbart: -0.26, jaro: -0.2, rubina: -0.13, leander: -0.15, kristallwacht: -0.2, nachtrabe: -0.145, sturmkaiser: -0.155, donnerfuchs: -0.14 };
 
 export class Figur {
   constructor(kos, { schatten = true } = {}) {

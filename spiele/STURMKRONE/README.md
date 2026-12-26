@@ -21,7 +21,7 @@ Gegen Bots oder gegen echte Spieler, die denselben Server im Netz erreichen.
 | F, 1 bis 5 | Spitzhacke, Waffen |
 | E | Aufheben und benutzen |
 | Q | Baumodus, darin Z Wand, T Boden, Feststelltaste Treppe, V Dach |
-| G oder M4 | Eigenes Bauteil bearbeiten, nochmal G bestätigt, Rechtsklick setzt zurück |
+| G oder M4 | Eigenes Bauteil bearbeiten: einmal drücken, Felder auswählen, loslassen übernimmt. Rechtsklick setzt zurück |
 | B, M, Tab | Emotes, Karte, Inventar |
 
 ## Bearbeiten
@@ -34,7 +34,25 @@ Gegen Bots oder gegen echte Spieler, die denselben Server im Netz erreichen.
 
 Server und Client teilen die Regeln in `gemeinsam/umbau.js`.
 
-Jede Taste und die Kamera lassen sich in den Einstellungen ändern.
+Jede Taste und die Kamera lassen sich in den Einstellungen ändern. Dort lässt sich auch einstellen,
+dass Bearbeiten erst mit einem zweiten Druck auf G übernommen wird.
+
+## Spielpass
+
+30 Stufen zu je 400 EP für 1000 Punkte aus dem Spiel. Auf jeder fünften Stufe liegt ein Skin. EP gibt
+es in jedem gewerteten Match für Zeit, Platz, Ausschaltungen, Splitter und befreite Orte, dazu 150 EP
+je Tagesaufgabe. EP zählen auch ohne Spielpass, beim Kauf kommt alles Erreichte sofort dazu. Was im
+Spielpass liegt, gibt es nicht im Item-Shop.
+
+Die Regeln und die Belegung stehen in `gemeinsam/spielpass.js`.
+
+## Entwicklerbereich
+
+Der Server legt beim ersten Start einen Einmalcode in seinen Datenordner. Wer ihn unter „Entwickler“
+einlöst, bestimmt, was im Item-Shop ist und was auf welcher Stufe des Spielpasses liegt, ändert Name
+und Preis und beginnt eine neue Saison. Das gilt für alle, die auf diesem Server spielen. Läuft das
+Spiel aus dem Projektordner, schreibt „Als Standard für alle übernehmen“ die Auswahl nach
+`gemeinsam/angebot.json`. Sie gilt dann mit der nächsten Version für alle.
 
 ## Starten und bauen
 
@@ -47,13 +65,13 @@ npm start
 npm test
 ```
 
-Die Modelle entstehen in Blender: `sh modelle/bau.sh figuren.py`, ebenso `dinge.py`, `welt.py`
-und `fahrzeuge.py`.
+Die Modelle entstehen in Blender: `sh modelle/bau.sh figuren.py`, ebenso `saison.py`, `dinge.py`,
+`welt.py`, `fahrzeuge.py` und `wagensaison.py`.
 
 | Ordner | Inhalt |
 |---|---|
 | `client/` | Anzeige, Eingabe, Ton, Menüs |
-| `server/` | Match, Bots, Konten, Shop, Kronenjagd |
+| `server/` | Match, Bots, Konten, Shop, Spielpass, Kronenjagd |
 | `gemeinsam/` | Regeln, die Server und Client teilen |
 | `modelle/` | Blender-Skripte |
 | `oeffentlich/` | Fertiger Bau |

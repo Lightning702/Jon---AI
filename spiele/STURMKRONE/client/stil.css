@@ -7,7 +7,7 @@ h1,h2,button,b,kbd{font-family:var(--kopf);font-stretch:85%}
 h2{margin:0;font-size:24px;font-weight:700;letter-spacing:.01em}
 button,select,input{font:inherit;color:inherit}
 button{border:1px solid var(--linie);background:rgba(120,150,215,.14);padding:9px 14px;font-family:var(--kopf);font-size:16px;cursor:pointer;border-radius:5px;transition:background .12s,transform .12s}
-button:hover:not(:disabled){background:rgba(130,165,240,.3)}
+button:hover:not(:disabled,[aria-pressed=true],[aria-checked=true],.an){background:rgba(130,165,240,.3)}
 button:active:not(:disabled){transform:translateY(1px)}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -88,6 +88,30 @@ main{display:flex;min-height:0;padding:22px 26px 26px;gap:20px;align-items:flex-
 .detail p{margin:0;color:var(--leise)}.detail small{color:var(--s);font-weight:600}.detail h2{font-size:29px;line-height:1.05;text-wrap:balance}
 .dreh{font-size:13px}
 .plaetze{display:flex;gap:6px}.plaetze button{width:38px;padding:8px 0}.plaetze .an{background:var(--gold);color:#231a05}
+.regal.pass{width:min(60vw,980px)}.regal.pass .erklaer{max-width:none}
+.passkopf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center}
+.abzeichen{width:76px;height:86px;display:grid;place-content:center;justify-items:center;background:linear-gradient(#ffe08a,#e8981c);clip-path:polygon(50% 0,100% 22%,100% 78%,50% 100%,0 78%,0 22%);color:#2a1c02}.abzeichen b{font-size:36px;line-height:1}.abzeichen small{font-size:12px;font-weight:600}
+.passmitte{display:grid;gap:4px}.passmitte h2{font-size:36px;font-style:italic;line-height:1}.passmitte span{font:600 17px var(--kopf);color:var(--gold)}.passmitte small{color:var(--leise)}
+.epbalken{height:11px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}.epbalken i{display:block;height:100%;background:linear-gradient(90deg,#2f8bff,#72ecff)}
+.passkauf{display:grid;justify-items:end;gap:5px}.passkauf small{color:var(--leise)}.gehoert{margin:0;display:flex;gap:8px;align-items:center;font:700 20px var(--kopf);color:#8fe8a4}
+.passreihe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr);gap:9px}
+.passteil{position:relative;display:grid;grid-template-rows:1fr auto auto;padding:0 0 8px;text-align:left;overflow:hidden;color:#fff;background:linear-gradient(color-mix(in srgb,var(--s) 46%,#101a36),color-mix(in srgb,var(--s) 12%,#101a36));border:2px solid color-mix(in srgb,var(--s) 55%,transparent)}
+.passteil:hover:not(:disabled){background:linear-gradient(color-mix(in srgb,var(--s) 66%,#101a36),color-mix(in srgb,var(--s) 22%,#101a36))}
+.passteil img,.muenze{width:100%;aspect-ratio:1;object-fit:contain}.muenze{display:grid;place-items:center;color:var(--gold)}.muenze .z{width:46%;height:46%}.muenze.leer{color:var(--leise);opacity:.5}
+.passteil b,.passteil small{padding:0 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}.passteil b{font-size:15px;font-weight:600}.passteil small{font:13px "Segoe UI",sans-serif;color:#dbe5ff}
+.passteil em{position:absolute;left:0;top:0;z-index:1;min-width:30px;text-align:center;padding:2px 8px;background:rgba(10,17,38,.78);color:#fff;border-radius:0 0 7px 0;font:700 17px var(--kopf)}
+.passteil.skin{border-color:var(--gold);background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--s) 80%,#fff),color-mix(in srgb,var(--s) 34%,#101a36) 74%)}.passteil.skin img{position:absolute;left:0;top:4px;height:calc(100% - 50px);aspect-ratio:auto;mask:linear-gradient(#000 84%,transparent)}.passteil.skin b{grid-row:2;font-size:18px}.passteil.skin small{grid-row:3}
+.passteil:not(.frei) img,.passteil:not(.frei) .muenze{opacity:.72}.passteil.da small{color:#8fe8a4}.passteil.da em{background:#2f9e55}.passteil.jetzt em{background:var(--gold);color:#231a05}.passteil.probe{border-color:#fff}
+.nurpass{color:var(--gold)!important;font-weight:600}
+.spalte{display:grid;gap:12px}.passkarte{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:340px;height:78px;padding:0 0 0 14px;text-align:left;overflow:hidden;background:linear-gradient(100deg,rgba(38,32,96,.95),rgba(70,60,170,.92) 60%,rgba(120,96,220,.92));border:1px solid rgba(190,180,255,.5);border-radius:10px}.passkarte:hover:not(:disabled){background:linear-gradient(100deg,rgba(48,42,116,.97),rgba(84,74,194,.95) 60%,rgba(140,116,240,.95))}
+.passkarte .marke{width:42px;height:48px;display:grid;place-content:center;background:linear-gradient(#ffe08a,#e8981c);clip-path:polygon(50% 0,100% 22%,100% 78%,50% 100%,0 78%,0 22%);color:#2a1c02;font-size:21px;font-weight:700;text-shadow:none}.passkarte .mitte{display:grid;gap:2px}.passkarte b{font-size:21px;font-style:italic;line-height:1.1}.passkarte small{font:13px "Segoe UI",sans-serif;color:#e2dcff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.passkarte i{height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}.passkarte u{display:block;height:100%;background:#72ecff}.passkarte img{width:84px;height:84px;object-fit:cover}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.reihe span{margin-right:auto;color:var(--leise)}.reihe button{padding:7px 12px;font-size:15px}.reihe [aria-pressed=true]{background:#eef3ff;color:#14203f}
+.warnung{background:#c23a2b;border-color:transparent;font-weight:700}.warnung:hover:not(:disabled){background:#dd4c3b}
+.kachel.draussen{background:#18213f;border-color:rgba(160,185,235,.22)}.kachel.draussen img{filter:grayscale(.9) brightness(.62)}.kachel.draussen small{color:var(--leise)}.kachel.schalter.drin small{color:#8fe8a4}
+.passform{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.passform label{display:grid;gap:4px;color:var(--leise)}.passform input{color:#fff}.passform [name=ptitel]{width:270px}.passform [name=ppreis]{width:140px}
+.devstufen{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}.devstufen button{position:relative;padding:0;aspect-ratio:1;overflow:hidden;background:color-mix(in srgb,var(--s) 34%,#101a36);border:2px solid transparent}.devstufen .skin{border-color:var(--gold)}.devstufen [aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #fff}.devstufen img{width:100%;height:100%;object-fit:contain;display:block}.devstufen em{position:absolute;left:0;top:0;padding:0 6px;background:rgba(10,17,38,.8);color:#fff;border-radius:0 0 6px 0;font:700 14px var(--kopf)}.devstufen span{display:grid;place-items:center;height:100%;color:var(--gold)}.devstufen .leer{color:var(--leise);opacity:.55}.devstufen span .z{width:52%;height:52%}
+.fueralle{display:grid;gap:10px;justify-items:start;border-top:1px solid var(--linie);padding-top:14px}
+.passlohn{display:grid;gap:7px;background:rgba(120,150,215,.14);border-radius:7px;padding:11px 14px;margin-bottom:6px}.passlohn .kopf b{font-size:18px}.passlohn ul{list-style:none;margin:2px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.passlohn li{display:grid;padding-bottom:5px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--s) 40%,#101a36)}.passlohn li img{width:100%;aspect-ratio:1;object-fit:contain}.passlohn li span{display:grid;place-items:center;aspect-ratio:1;color:var(--gold)}.passlohn li span .z{width:48%;height:48%}.passlohn li b,.passlohn li small{padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:9px}.sets>div{background:rgba(120,150,215,.1);border-radius:6px;padding:11px;display:grid;gap:7px;justify-items:start}.sets img{width:64px;height:64px}.sets button{font-size:14px;padding:6px 10px}.sets small{color:var(--leise)}
 table{border-collapse:collapse;width:100%}td,th{padding:8px 6px;border-bottom:1px solid var(--linie);text-align:left}td:last-child{text-align:right;font-family:var(--kopf);color:var(--gold)}th{color:var(--leise);font-weight:500}th:last-child{text-align:right}.gold td{color:var(--gold)}
 .zahlenfeld{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:14px 18px}.zahlenfeld span{display:grid;color:var(--leise)}.zahlenfeld b{font-size:26px;color:#fff}
@@ -117,6 +141,9 @@ kbd{background:rgba(238,243,255,.94);color:#14203f;border-radius:4px;padding:1px
 #kreuz i{position:absolute;background:#fff;box-shadow:0 0 2px #000;width:2px;height:9px;left:-1px;top:calc(-9px - var(--sp))}
 #kreuz i:nth-child(2){top:var(--sp)}#kreuz i:nth-child(3),#kreuz i:nth-child(4){width:9px;height:2px;top:-1px;left:calc(-9px - var(--sp))}#kreuz i:nth-child(4){left:var(--sp)}
 #kreuz u{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;background:#fff;border-radius:50%;box-shadow:0 0 2px #000}
+.flinte #kreuz u{display:none}.flinte #kreuz i{width:calc(var(--sp)*.68);height:calc(var(--sp)*.68);background:none;box-shadow:none;border:0 solid #fff;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.flinte #kreuz i:nth-child(1){left:calc(-1*var(--sp));top:calc(-1*var(--sp));border-width:3px 0 0 3px}.flinte #kreuz i:nth-child(2){left:calc(var(--sp)*.32);top:calc(-1*var(--sp));border-width:3px 3px 0 0}
+.flinte #kreuz i:nth-child(3){left:calc(-1*var(--sp));top:calc(var(--sp)*.32);border-width:0 0 3px 3px}.flinte #kreuz i:nth-child(4){left:calc(var(--sp)*.32);top:calc(var(--sp)*.32);border-width:0 3px 3px 0}
 #treffer{left:50%;top:50%;opacity:0;rotate:45deg}#treffer i{position:absolute;width:3px;height:13px;background:#fff;left:-1.5px;top:-22px;box-shadow:0 0 3px #000}#treffer i:nth-child(2){top:9px}#treffer i:nth-child(3),#treffer i:nth-child(4){width:13px;height:3px;top:-1.5px;left:-22px}#treffer i:nth-child(4){left:9px}
 #treffer.an{animation:traf .28s}#treffer.kopf i{background:var(--gold)}#treffer.tot i{background:var(--rot)}
 @keyframes traf{0%{opacity:1;scale:1.35}60%{opacity:1;scale:1}100%{opacity:0}}
@@ -155,7 +182,9 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 18px;margin:8px 0 0;font-
 #duell{left:50%;top:50px;translate:-50% 0;display:flex;align-items:center;gap:22px;background:rgba(12,24,58,.78);border-radius:8px;padding:6px 20px;font-family:var(--kopf);text-align:center}#duell span{display:grid;font-size:14px;color:#dbe5ff}#duell b{font-size:38px;line-height:1;color:#fff}#duell .du b{color:#6cd0ff}#duell .er b{color:#ff8f7c}#duell small{font-size:14px;line-height:1.25}
 #zuschauer{left:0;right:0;bottom:9%;margin:auto;width:max-content;text-align:center;display:grid;gap:3px;background:var(--tafel);padding:12px 26px;border-radius:9px}#zuschauer b{font-size:25px}#zuschauer button{pointer-events:auto;margin-top:6px}
 #fps{left:18px;top:46%;font-size:13px;color:#bff5c8}
-@media(max-width:1280px){header nav button span{display:none}header nav [aria-current] span{display:inline}header{gap:14px}.rechts{width:260px}.detail{width:240px}}
+@media(max-width:1560px){header{gap:16px;padding:14px 18px}header nav button{padding:10px 8px;gap:5px;font-size:15px}}
+@media(max-width:1380px){header nav button{padding:10px}header nav button span{display:none}header nav [aria-current] span{display:inline}}
+@media(max-width:1280px){header{gap:14px}.rechts{width:260px}.detail{width:240px}.passkopf{gap:12px}.passkauf .gross{font-size:17px;padding:10px 14px}}
 @media(max-height:720px){.modi button{padding:4px 12px}.los{font-size:28px;padding:9px 20px}.karte{padding:13px;gap:8px}#mini,#mini canvas{height:180px;width:180px}#oben-rechts{width:200px}#punktzeilen{top:250px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}#ansage.an{animation:ansage 3.4s forwards!important}#richtungen i:before{animation-duration:1.1s!important}}
 #jagd{left:50%;top:50px;translate:-50% 0;width:min(430px,38vw);background:rgba(12,24,58,.78);border-radius:8px;padding:8px 16px 11px;font-family:var(--kopf);display:grid;gap:7px}#jagd[hidden]{display:none}#jagd .kopfzeile{display:flex;justify-content:space-between;align-items:baseline;gap:16px}#jagd .kopfzeile b{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#jagd small{color:#c3d0f0;font-size:15px}

@@ -90,6 +90,7 @@ export function stoffAnpassen(mat, { fein = false, wind = 0, blitz = false, bild
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${KOPF_F}${blitz ? 'uniform vec4 uBlitz;' : ''}${schuh ? 'uniform vec4 uSchuh;' : ''}${lack ? 'uniform vec4 uLack;' : ''}${bild ? 'uniform sampler2D uBild; varying vec2 vBild;' : ''}`)
       .replace('#include <map_fragment>', `
+        ${wind ? 'if (vStoff == 12) { float nah = length(vViewPosition); if (nah < 4.4 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.8, 4.4, nah)) discard; }' : ''}
         vec3 an = abs(vOrtN);
         float dd = ${fein ? 'DICHTE[vStoff] * FEIN[vStoff]' : 'DICHTE[vStoff]'};
         vec2 duv;
@@ -103,11 +104,26 @@ export function stoffAnpassen(mat, { fein = false, wind = 0, blitz = false, bild
           float hell = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15));
           diffuseColor.rgb = vOrt.y < 0.022 ? diffuseColor.rgb : uSchuh.rgb * (0.45 + 0.75 * sqrt(hell));
         }` : ''}
-        ${lack ? `if (uLack.a >= 0.0) {
+        ${lack ? `float glanzlack = 0.0;
+        if (uLack.a >= 0.0) {
           float hell = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15));
           float m = 1.0;
           vec3 zweit = uLack.rgb * 0.25;
-          if (uLack.a > 3.5) m = step(0.5, fract((vOrt.z + vOrt.y) * 9.0));
+          if (uLack.a > 5.5) {
+            vec2 g = vOrt.zy * vec2(26.0, 30.0) + vec2(0.0, vOrt.x * 9.0), zelle = floor(g), rest = fract(g) - 0.5;
+            float wurf = fract(sin(dot(zelle, vec2(12.9898, 78.233))) * 43758.5453);
+            float schliff = abs(rest.x + rest.y * (wurf - 0.5) * 2.4);
+            m = clamp(0.35 + 0.65 * fract(wurf * 7.0 + schliff * 1.6), 0.0, 1.0);
+            zweit = uLack.rgb * 0.10;
+            glanzlack = pow(max(0.0, 1.0 - schliff * 2.6), 6.0) * step(0.55, wurf) * (0.55 + 0.45 * sin(uZeit * 2.2 + wurf * 40.0));
+          } else if (uLack.a > 4.5) {
+            float lauf = vOrt.z * 7.0, zack = abs(fract(lauf * 0.9) - 0.5) * 0.055 + abs(fract(lauf * 2.3 + 0.3) - 0.5) * 0.022;
+            float linie = abs(vOrt.y - 0.012 - zack), zweig = abs(vOrt.y + 0.030 - abs(fract(lauf * 1.4 + 0.6) - 0.5) * 0.050);
+            float hellauf = smoothstep(0.0075, 0.0015, linie) + 0.7 * smoothstep(0.0055, 0.0010, zweig);
+            m = clamp(hellauf + smoothstep(0.030, 0.0, linie) * 0.30, 0.0, 1.0);
+            zweit = vec3(0.012, 0.022, 0.075);
+            glanzlack = hellauf * (0.75 + 0.45 * sin(uZeit * 9.0 + vOrt.z * 30.0) * sin(uZeit * 5.3));
+          } else if (uLack.a > 3.5) m = step(0.5, fract((vOrt.z + vOrt.y) * 9.0));
           else if (uLack.a > 2.5) m = step(0.5, texture(uDetail, vec3(vOrt.zy * 2.6, 15.0)).b * 1.3);
           else if (uLack.a > 1.5) m = smoothstep(0.2, 0.9, abs(sin(vOrt.z * 38.0 + vOrt.y * 60.0) * sin(vOrt.z * 21.0 - vOrt.y * 74.0)) + 0.15);
           else if (uLack.a > 0.5) m = smoothstep(0.52, 0.66, texture(uDetail, vec3(vOrt.zy * 1.9 + vec2(uZeit * 0.02, 0.0), 13.0)).b * 1.4);
@@ -124,6 +140,7 @@ export function stoffAnpassen(mat, { fein = false, wind = 0, blitz = false, bild
       .replace('#include <emissivemap_fragment>', `
         totalEmissiveRadiance += vFarbe.rgb * vGlut * (0.9 + 0.1 * sin(uZeit * 3.0));
         ${wind ? `if (glas) { float hs = vOrt.x + vOrt.z + vOrt.y * 0.8; float st = smoothstep(0.0, 0.02, fract(hs * 0.62) - 0.34) * smoothstep(0.02, 0.0, fract(hs * 0.62) - 0.52) + smoothstep(0.0, 0.02, fract(hs * 0.62) - 0.57) * smoothstep(0.02, 0.0, fract(hs * 0.62) - 0.61); vec3 rs = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix); totalEmissiveRadiance += mix(vec3(0.16, 0.24, 0.26), vec3(0.20, 0.42, 0.72), smoothstep(-0.05, 0.45, rs.y)) * (0.45 + st * 0.55); }` : ''}
+        ${lack ? 'totalEmissiveRadiance += uLack.rgb * glanzlack * 1.6;' : ''}
         ${blitz ? 'totalEmissiveRadiance += uBlitz.rgb * uBlitz.a;' : ''}`)
       .replace('#include <aomap_fragment>', `
         float schatt = mix(0.35, 1.0, vFarbe.a);

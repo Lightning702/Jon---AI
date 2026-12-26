@@ -1,5 +1,7 @@
 import { starten } from '../server/start.js';
 const s = await starten({ port: +process.argv[3], daten: process.argv[5], wartenPrivat: 3 });
+const alt = s.halle.konten.gast.bind(s.halle.konten);
+s.halle.konten.gast = () => { const g = alt(); Object.assign(s.halle.konten.passStand(g.k), { ep: 3100, da: true }); s.halle.konten.belohnen(g.k); return g; };
 console.log('Siegserver bereit');
 setInterval(() => {
   for (const r of s.halle.runden.values?.() ?? s.halle.runden) {

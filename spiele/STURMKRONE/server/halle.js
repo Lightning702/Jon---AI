@@ -102,6 +102,11 @@ export class Halle {
       case 'registrieren': await K.registrieren(p.k, m.name, m.pass); break;
       case 'name': K.umbenennen(p.k, m.name); break;
       case 'kaufen': K.kaufen(p.k, m.id); p.l.senden({ e: 'gekauft', id: m.id }); break;
+      case 'spielpass': p.l.senden({ e: 'passda', neu: K.passKaufen(p.k) }); break;
+      case 'angebot':
+        K.angebotAendern(p.k, m);
+        for (const q of this.leute) if (q !== p) this.zeigen(q);
+        break;
       case 'ausruesten': K.ausruesten(p.k, m.was); break;
       case 'setsichern': K.setSpeichern(p.k, m.i | 0, m.name); break;
       case 'setladen': K.setLaden(p.k, m.i | 0); break;
@@ -182,9 +187,10 @@ export class Halle {
   ergebnis(t, e) {
     const k = this.konten.s.konten.get(t.konto);
     if (!k) return;
-    const lohn = this.konten.match(k, e);
+    const { lohn, pass } = this.konten.match(k, e);
     if (!t.mensch) return;
     if (lohn.length) t.senden?.({ e: 'aufgaben', l: lohn });
+    if (pass) t.senden?.({ e: 'spielpass', ...pass });
     this.zeigen(t.mensch);
   }
 
