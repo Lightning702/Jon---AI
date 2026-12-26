@@ -236,8 +236,10 @@ def test_katzenhof_liegt_bereit():
     text = SPIEL.read_text(encoding="utf-8")
     assert "Katzenhof" in text
     assert "requestAnimationFrame" in text
-    for stueck in ("hofBauen", "katzeHolen", "schlafen", "bauen", "jonSkripte" if False else "SCHRITTE"):
+    for stueck in ("Mimi", 'id="d-hof"', 'id="d-natur"', 'id="d-tiere"', 'id="d-figur"'):
         assert stueck in text
+    assert "<!--DATEN-->" not in text
+    assert "/*SPIEL*/" not in text
     daten = json.loads(MANIFEST.read_text(encoding="utf-8"))
     spiel = daten["spiele"][0]
     assert spiel["id"] == "katzenhof"
