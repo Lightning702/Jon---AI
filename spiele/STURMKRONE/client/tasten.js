@@ -4,12 +4,12 @@ export const AKTIONEN = [
   ['Bewegung', [['vor', 'Vorwärts bewegen', ['KeyW', 'ArrowUp']], ['links', 'Nach links bewegen', ['KeyA', 'ArrowLeft']], ['zurueck', 'Rückwärts bewegen', ['KeyS', 'ArrowDown']], ['rechts', 'Nach rechts bewegen', ['KeyD', 'ArrowRight']], ['ducken', 'Ducken, im Sprint rutschen', ['ControlLeft', 'KeyC']], ['sprint', 'Sprinten', ['ShiftLeft']], ['autolauf', 'Automatisch rennen', ['Equal', 'NumLock']], ['sprung', 'Springen, Gleiter', ['Space']]]],
   ['Kampf', [['feuer', 'Schießen', ['Maus0']], ['zielen', 'Zielen', ['Maus2']], ['nachladen', 'Nachladen', ['KeyR']], ['nutzen', 'Aufheben und benutzen', ['KeyE']], ['hacke', 'Spitzhacke', ['KeyF']], ['slot1', 'Waffenslot 1', ['Digit1']], ['slot2', 'Waffenslot 2', ['Digit2']], ['slot3', 'Waffenslot 3', ['Digit3']], ['slot4', 'Waffenslot 4', ['Digit4']], ['slot5', 'Waffenslot 5', ['Digit5']], ['fernrohr', 'Zielfernrohr umschalten', ['CapsLock']]]],
   ['Bauen', [['modus', 'Baumodus wechseln', ['KeyQ']], ['wand', 'Wand', ['Maus4', 'KeyZ']], ['boden', 'Boden', ['KeyT', 'KeyX']], ['rampe', 'Treppen', ['CapsLock']], ['dach', 'Dach', ['KeyV']], ['setzen', 'Gebäude platzieren', ['Maus0']], ['reparieren', 'Reparieren', ['KeyH']], ['drehen', 'Gebäude drehen', ['KeyR']], ['material', 'Baumaterial ändern', ['Maus2']], ['bearbeiten', 'Gebäude bearbeiten', ['Maus3', 'KeyG']], ['bestaetigen', 'Änderung bestätigen', ['KeyG']], ['zurueckbau', 'Änderung zurücksetzen', ['Maus2']]]],
-  ['Sonstiges', [['emote', 'Emotes', ['KeyB']], ['karte', 'Karte', ['KeyM']], ['inventar', 'Inventar', ['Tab', 'KeyI']], ['ablegen', 'Im Inventar fallen lassen', ['KeyX']]]],
+  ['Sonstiges', [['emote', 'Emotes', ['KeyB']], ['karte', 'Karte', ['KeyM']], ['inventar', 'Inventar', ['Tab', 'KeyI']], ['ablegen', 'Im Inventar fallen lassen', ['KeyX']], ['funken', 'Im Voicechat sprechen', ['KeyY']]]],
 ];
 const ALLE = Object.fromEntries(AKTIONEN.flatMap(([, l]) => l.map(([id, name, std]) => [id, { name, std }])));
 
 export const belegung = (id) => einstellungen().tasten?.[id] || ALLE[id].std;
-export const passt = (id, code) => belegung(id).includes(code);
+export const passt = (id, code) => code === 'T:' + id || belegung(id).includes(code);
 export const alleTasten = () => new Set(Object.keys(ALLE).flatMap(belegung));
 
 export function belegen(id, platz, code) {

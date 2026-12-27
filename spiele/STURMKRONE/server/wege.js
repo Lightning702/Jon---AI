@@ -4,7 +4,6 @@ export class Wege {
   constructor(raum) {
     this.raum = raum;
     this.guthaben = 0;
-    this.k = { x: 0, y: 0, z: 0 };
   }
 
   takt() {
@@ -12,10 +11,7 @@ export class Wege {
   }
 
   frei(x, y, z) {
-    const k = this.k;
-    k.x = x; k.y = y; k.z = z;
-    this.raum.schieben(k, 0.34, 1.7);
-    return Math.abs(k.x - x) + Math.abs(k.z - z) < 0.12;
+    return this.raum.frei(x, y, z, 0.29, 1.7);
   }
 
   suchen(a, b, grenze = 700) {

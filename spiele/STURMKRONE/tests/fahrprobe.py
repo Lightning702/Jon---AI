@@ -1,12 +1,12 @@
 from probe import *
 from matchprobe_z import zustand, E1
 E1 = {**E1, 'modus': 'uebung'}
-ZIEL = """(art)=>{const s=krone.spiel;clearInterval(window.zi);let b=null,bd=1e9;const q=art==='kapsel'?[...s.kapseln.values()].filter(k=>k.voll):art==='truhe'?[...s.truhen.values()].filter(k=>!k.auf&&k.y>0):[...s.raum.teile.values()].map(t=>t.t).filter(t=>t&&t.y>1&&s.raum.g.hoehe(t.x,t.z)>1);for(const k of q){const d=Math.hypot(k.x-s.k.x,k.z-s.k.z);if(d<bd){bd=d;b=k}}window.zp=b;window.zi=setInterval(()=>{const k=s.k;s.gier=Math.atan2(b.x-k.x,b.z-k.z);const d=Math.hypot(b.x-k.x,b.z-k.z);s.neig=k.modus==='luft'?-Math.atan2(k.y-b.y,d):-.12;window.zd=d},30);return [b.x,b.y,b.z,bd]}"""
+ZIEL = """(art)=>{const s=krone.spiel;clearInterval(window.zi);window.zd=1e9;let b=null,bd=1e9;const q=art==='kapsel'?[...s.kapseln.values()].filter(k=>k.voll):art==='truhe'?[...s.truhen.values()].filter(k=>!k.auf&&k.y>0):[...s.raum.teile.values()].map(t=>t.t).filter(t=>t&&t.y>1&&s.raum.g.hoehe(t.x,t.z)>1);for(const k of q){const d=Math.hypot(k.x-s.k.x,k.z-s.k.z);if(d<bd){bd=d;b=k}}window.zp=b;window.zi=setInterval(()=>{const k=s.k;s.gier=Math.atan2(b.x-k.x,b.z-k.z);const d=Math.hypot(b.x-k.x,b.z-k.z);s.neig=k.modus==='luft'?-Math.atan2(k.y-b.y,d):-.12;window.zd=d},30);return [b.x,b.y,b.z,bd]}"""
 def zu(g, art, nah, t=90):
     print(art, g.evaluate(ZIEL, art)); g.keyboard.down('KeyW'); g.keyboard.down('ShiftLeft')
     e = time.time() + t; w = 0
     while time.time() < e:
-        if g.evaluate("window.zd") < nah and g.evaluate("krone.spiel.k.modus") == 'fuss': break
+        if (g.evaluate("window.zd") or 1e9) < nah and g.evaluate("krone.spiel.k.modus") == 'fuss': break
         w += 1
         if w % 12 == 0: g.keyboard.press('Space', delay=80)
         time.sleep(.1)

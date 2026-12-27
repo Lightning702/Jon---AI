@@ -6,7 +6,7 @@
 
 **Ein Assistent, der nicht nur redet, sondern deinen PC wirklich bedient.**
 
-**Neu in 4.67.2:** In STURMKRONE ist das Viereck zum Zielen bei Pumpen jetzt viel kleiner, und der Raketenwerfer bekommt das große.
+**Neu in 4.67.3:** STURMKRONE läuft jetzt auch im Browser, am PC, Tablet und Handy: [getjon.info/sturmkrone](https://getjon.info/sturmkrone/). Dazu kommen Freundesliste, Gruppen über das Internet und Voicechat, eine Trainings-Map mit unendlich allem, Rutschen mit Strg, Hochziehen an Kanten und Bauen ohne Verzögerung. Durch Wände kommt niemand mehr, und bei Pumpen landen alle Kugeln im kleinen Viereck.
 
 **Neu in 4.67.1:** STURMKRONE hat jetzt einen Spielpass. Für 1000 Punkte aus dem Spiel gibt es auf 30 Stufen sechs exklusive Skins und dazu Emotes, Fahrzeuge, Gleiter und mehr. Nichts davon steht im Item-Shop. Mit dem Entwicklercode bestimmst du selbst, was im Shop und im Spielpass ist. Außerdem fehlen Inventar und Fadenkreuz nicht mehr, Bearbeiten braucht nur noch einen Druck auf G, und die Bots verteilen sich besser und bauen selbst.
 
@@ -26,7 +26,7 @@
 
 **Jon aktualisieren, ohne etwas zu verlieren:** Doppelklick auf `jon-aktualisieren.bat` im Jon-Ordner. Deine eigenen Dateien und Änderungen bleiben erhalten; ändert die neue Version eine Datei, die du selbst bearbeitet hast, bricht das Update ab, ohne etwas anzufassen.
 
-[![Version](https://img.shields.io/badge/Version-4.67.2-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-4.67.3-d4af37?style=for-the-badge&labelColor=0b0b0f)](CHANGELOG.md)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&labelColor=0b0b0f&logo=windows&logoColor=white)](https://getjon.info)
 [![Lizenz](https://img.shields.io/badge/Lizenz-MIT-8fd05a?style=for-the-badge&labelColor=0b0b0f)](LICENSE)
 [![Herausgeber](https://img.shields.io/badge/Herausgeber-FelWorks-f5d67b?style=for-the-badge&labelColor=0b0b0f)](https://getjon.info)
@@ -63,13 +63,15 @@ wie das geht. Er hat auch bisschen geholfen.)
 ## Spiele, die in Jon stecken
 
 Die **FelWorks Game Collection** gehört zu Jon. AETHERIA und die Blockwelt spielt ihr zu zweit über
-einen 6-stelligen Code, STURMKRONE gegen Bots oder Spieler im selben Netz.
+einen 6-stelligen Code, STURMKRONE gegen Bots, mit bis zu drei Freunden
+über das Internet oder gegen Spieler im selben Netz. STURMKRONE gibt es auch
+[im Browser](https://getjon.info/sturmkrone/).
 
 <table>
 <tr>
 <td colspan="2" align="center">
 <img src="website/spiele/sturmkrone.jpg" alt="STURMKRONE — Battle Royale mit Bauen" width="100%">
-<br><b>STURMKRONE</b><br><sub>Battle Royale mit Bauen und Bearbeiten · Kronenjagd · 1 gegen 1 · Spielpass</sub>
+<br><b>STURMKRONE</b><br><sub>Battle Royale mit Bauen und Bearbeiten · Kronenjagd · 1 gegen 1 · Trainings-Map · Freunde und Voicechat</sub>
 </td>
 </tr>
 <tr>
@@ -306,7 +308,7 @@ Jon, wenn Jon läuft, und funktioniert mit FelWorks auch ohne API-Schlüssel. Me
   Cozy-Modus rosa. Er hat — wie der große Jon — seine eigene Persönlichkeit und
   Familiengeschichte. Ein-/Ausblenden mit `Strg+Alt+K`
 - **Spiele (FelWorks Game Collection)** — **STURMKRONE** (Battle Royale mit Bauen,
-  Bearbeiten, Kronenjagd und Spielpass), **ECHO** (Horror aus der Ich-Sicht:
+  Bearbeiten, Kronenjagd, Spielpass, Freunden und Voicechat, auch im Browser), **ECHO** (Horror aus der Ich-Sicht:
   vom Parkdeck hinunter in eine verlassene Klinik, zwei Enden), **AETHERIA** (Fantasy-Open-World-RPG mit Dörfern,
   Aufträgen und Weltkarte), **STARFALL** (Echtzeit-Simulation eines rotierenden Schwarzen
   Lochs), die **Harmonischen Inseln** (ruhiges Aufbauspiel auf einem schwebenden Archipel)

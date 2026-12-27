@@ -30,6 +30,8 @@ for (const s of 'LR') {
 }
 const LANG = Object.fromEntries(Object.entries(SEG).map(([k, v]) => [k, v.length()]));
 
+const AMRUECKEN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(0.825, 0.565, 0), V(0.565, -0.825, 0)));
+const HACKENRUHE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 1.57, 0.5, 'YXZ'));
 const LACKSTOFF = new Map();
 export function waffenstoff(lack) {
   if (!LACKSTOFF.has(lack)) {
@@ -156,6 +158,7 @@ export class Figur {
     this.rueck = Math.max(0, this.rueck - dt * 7);
     this.stauch = Math.max(0, this.stauch - dt * 3.4);
     let zu;
+    this.stecken = false;
     if (z.emote && H.EMOTES[z.emote]) {
       if (this.emote !== z.emote) { this.emote = z.emote; this.emoteT = 0; }
       this.emoteT += dt;
@@ -173,11 +176,13 @@ export class Figur {
       } else {
         const wasser = z.wasser;
         H.gehen(p, this.phase, vx, vz, this.t, this.gang, z.duck);
+        if (z.sprint && v > 4.8) { p[3] += 0.07; p[6] += 0.17; p[2] -= 0.03; p[9] -= 0.05; }
         zu = (z.duck ? 'duck' : 'steh') + (z.zielt ? 'z' : '');
         if (wasser) { H.schwimmen(p, this.t, v); zu = 'wasser'; this.halten(null); } else {
           if (!z.boden) { H.luft(p, z.vy || 0, this.t); zu = 'luft'; }
           const h = z.halt;
-          if (WAFFEN[h]) {
+          this.stecken = z.sprint && v > 4.8 && !z.schiesst && !z.laedt && !z.zielt && !z.klettert;
+          if (this.stecken && (WAFFEN[h] || h === 'hacke')) { this.halten(h === 'hacke' ? this.kos.picke : h); this.ladeT = 0; zu += 's'; } else if (WAFFEN[h]) {
             this.halten(h);
             const zielt = z.zielt || z.schiesst;
             H.waffe(p, h, zielt && !(z.sprint && !z.schiesst), z.neig || 0, this.t, this.rueck, z.laedt ? (this.ladeT = ((this.ladeT || 0) + dt / WAFFEN[h].laden) % 1) || 0.01 : (this.ladeT = 0));
@@ -193,7 +198,7 @@ export class Figur {
       p[6] += q * 0.5; p[1] -= q * 0.1; p[15] += (0.12 - p[15]) * q; p[16] += (-0.42 - p[16]) * q; p[17] += (0.4 - p[17]) * q; p[37] *= 1 - q;
     }
     if (z.klettert) { p[1] = 0.02; p[6] = 0.22; p[12] = -0.15; p[13] = 0.62; p[14] = 0.36; p[15] = 0.15; p[16] = 0.62; p[17] = 0.36; p[24] = -0.06; p[26] = 0.1; p[27] = 0.34; p[29] = 0.02; p[31] = 0.22; p[32] = 0.1; p[37] = 0; zu += 'k'; }
-    if (z.rutscht) { p[1] = -0.62; p[3] = -0.35; p[6] = -0.1; p[24] = 0.12; p[25] = 0.12; p[26] = 0.62; p[27] = -0.5; p[29] = -0.14; p[30] = 0.12; p[31] = 0.3; p[32] = 0.1; zu += 'r'; }
+    if (z.rutscht) { H.rutschen(p, this.t, z.zielt || z.schiesst || z.laedt, !!WAFFEN[z.halt]); zu += z.zielt || z.schiesst ? 'ra' : 'r'; }
     if (zu !== this.zustand) { this.zustand = zu; this.von.set(this.p); this.misch = 0; }
     this.misch = Math.min(1, this.misch + dt * (z.schnellmisch || 7.5));
     const m = this.misch * this.misch * (3 - 2 * this.misch);
@@ -228,6 +233,13 @@ export class Figur {
     this.halter.position.copy(PR);
     this.halter.quaternion.copy(QW);
     this.arm('R', PR, p, 18);
+    this.amRuecken = (this.amRuecken || 0) + ((this.stecken ? 1 : 0) - (this.amRuecken || 0)) * (1 - Math.exp(-dt * 15));
+    if (this.amRuecken > 0.01 && this.ding) {
+      const w = WAFFEN[this.inhalt], tief = (RUECKENLAGE[this.kos.outfit] ?? -0.115) - (this.ruecken ? 0.17 : 0.055);
+      v1.set(...(w ? [-0.085, 0.23] : [0.08, -0.2]), tief);
+      this.halter.position.lerp(v1.applyQuaternion(QB).add(PB), this.amRuecken);
+      this.halter.quaternion.slerp(q2.copy(w ? AMRUECKEN : HACKENRUHE).premultiply(QB), this.amRuecken);
+    }
     v2.set(p[15], p[16], p[17]).applyQuaternion(QB).add(PB);
     const g = VORGRIFF[this.inhalt];
     if (g && p[37] > 0.01) v2.lerp(v1.set(...g).applyQuaternion(QW).add(PR), p[37]);

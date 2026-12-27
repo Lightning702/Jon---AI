@@ -1,3 +1,5 @@
+import { Raum } from './raum.js';
+
 export const FAHRZEUGE = {
   sportwagen: { name: 'Sportwagen', tempo: 34, zug: 15, lenk: 1.9, griff: 6.5, r: 1.35, h: 1.25, hp: 700, schwer: 1.0, sitz: [0.36, 0.12, -0.1], boden: 0, gelaende: 0.55, sitze: 2 },
   auto: { name: 'Auto', tempo: 29, zug: 13, lenk: 1.9, griff: 6.3, r: 1.4, h: 1.45, hp: 850, schwer: 1.1, sitz: [0.36, 0.14, -0.05], boden: 0, gelaende: 0.7, sitze: 4 },
@@ -27,6 +29,16 @@ export function wagenMeiden(k, wagen, r = 0.36) {
 
 export function neuesFahrzeug(art, x, y, z, gier = 0) {
   return { art, x, y, z, gier, tempo: 0, quer: 0, vy: 0, nx: 0, nz: 0, lenk: 0, hp: FAHRZEUGE[art].hp, boden: true };
+}
+
+function auffahrt(raum, x, z, f) {
+  let h = -1e9;
+  for (const q of raum.nahe(x, z, x, z)) {
+    if (q.art !== 'rampe') continue;
+    const o = Raum.flaeche(q, x, z), m = Raum.flaeche(q, f.x, f.z) - f.y;
+    if (o > h && o < f.y + 2.4 && m < (Math.abs(q.d % 2 ? Math.sin(f.gier) : Math.cos(f.gier)) > 0.5 ? 1.9 : 0.8)) h = o;
+  }
+  return h;
 }
 
 export function fahren(f, e, raum, dt) {
@@ -59,7 +71,8 @@ export function fahren(f, e, raum, dt) {
     let an = false;
     for (const o of a.enden) {
       const p = { x: f.x + s * o, y: f.y, z: f.z + c * o }, qx = p.x, qz = p.z;
-      if (raum.schieben(p, a.breit, a.h, 0.75)) { an = true; f.x += p.x - qx; f.z += p.z - qz; f.gier += Math.max(-0.05, Math.min(0.05, ((p.x - qx) * c - (p.z - qz) * s) / (o * 3))); }
+      p.y = Math.max(f.y, auffahrt(raum, p.x, p.z, f));
+      if (raum.schieben(p, a.breit, a.h, 0.75, null, a.breit * 0.75 + 0.45)) { an = true; f.x += p.x - qx; f.z += p.z - qz; f.gier += Math.max(-0.05, Math.min(0.05, ((p.x - qx) * c - (p.z - qz) * s) / (o * 3))); }
     }
     if (an) {
       const weg = Math.hypot(f.x - x, f.z - z);
@@ -71,7 +84,7 @@ export function fahren(f, e, raum, dt) {
   f.x = Math.max(-500, Math.min(500, f.x));
   f.z = Math.max(-500, Math.min(500, f.z));
   const L = 1.35;
-  const ho = (px, pz) => { const b = raum.boden(px, pz, f.y, 0.2, 1.1).y; return a.schwebt || b > -1.2 ? Math.max(b, a.schwebt ? 0 : -1.2) : -1.2; };
+  const ho = (px, pz) => { const b = Math.max(raum.boden(px, pz, f.y, 0.2, 1.1).y, auffahrt(raum, px, pz, f)); return a.schwebt || b > -1.2 ? Math.max(b, a.schwebt ? 0 : -1.2) : -1.2; };
   const v1 = ho(f.x + s * L, f.z + c * L), h1 = ho(f.x - s * L, f.z - c * L), l1 = ho(f.x + c * 0.8, f.z - s * 0.8), r1 = ho(f.x - c * 0.8, f.z + s * 0.8);
   const mitte = raum.boden(f.x, f.z, f.y, 0.3, 1.1).y;
   const grund = Math.max((v1 + h1 + l1 + r1) / 4, Math.min(mitte, Math.max(v1, h1)), a.schwebt ? 0 : -1.2) + a.boden;

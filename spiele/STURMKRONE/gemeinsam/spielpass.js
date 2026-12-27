@@ -1,4 +1,4 @@
-import { WARE, WAREN } from './katalog.js';
+import { WARE, WAREN, UNGEWERTET } from './katalog.js';
 
 export const STUFENZAHL = 30;
 export const EP_STUFE = 400;
@@ -19,7 +19,7 @@ export const stufeVon = (ep) => Math.min(STUFENZAHL, Math.floor(Math.max(0, ep |
 export const epBis = (stufe) => (stufe - 1) * EP_STUFE;
 
 export function epVon(e) {
-  if (e.modus === 'uebung') return 0;
+  if (UNGEWERTET.includes(e.modus)) return 0;
   const platz = e.modus === 'duell' ? (e.platz === 1 ? 120 : 30) : e.platz === 1 ? 260 : e.platz <= 3 ? 170 : e.platz <= 10 ? 110 : e.platz <= 25 ? 60 : 0;
   return Math.round(Math.min(1, (e.dauer || 0) / 90) * (140 + platz) + Math.min(20, e.ausschaltungen || 0) * 40 + Math.min(12, e.splitter || 0) * 20 + Math.min(11, e.orte || 0) * 10);
 }

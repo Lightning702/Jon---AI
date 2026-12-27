@@ -2,7 +2,7 @@ from probe import *
 ALT, T0 = subprocess.Popen, time.time()
 subprocess.Popen = lambda a, **k: ALT([a[0], str(W / 'tests' / 'bauserver.mjs')] + a[2:], **k)
 from matchprobe_z import zustand, E1
-E1 = {**E1, 'modus': 'uebung', 'stufe': 'niedrig', 'skala': 1, 'gras': 0, 'sicht': 160, 'schatten': 1, 'kanten': 'fxaa', 'nachbearbeitung': False, 'fassung': 4}
+E1 = {**E1, 'modus': 'uebung', 'stufe': 'niedrig', 'skala': 1, 'gras': 0, 'sicht': 160, 'schatten': 1, 'kanten': 'fxaa', 'nachbearbeitung': False, 'fassung': 5}
 BLICK = "([x,y,z])=>{const s=krone.spiel,c=s.kamera.position;for(let i=0;i<1;i++){s.gier=Math.atan2(x-c.x,z-c.z);s.neig=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))}}"
 FELD = "(q)=>{const s=krone.spiel,r=s.raster;r.updateMatrixWorld(true);const g=r.children[q].geometry.attributes.position,v=r.position.clone().set(0,0,0);for(let i=0;i<4;i++){v.x+=g.getX(i)/4;v.y+=g.getY(i)/4;v.z+=g.getZ(i)/4}return r.localToWorld(v).toArray()}"
 NEU = "(f)=>{const l=[...krone.spiel.plan.values()].filter(t=>t.form===f);const t=l[l.length-1];return t&&{id:t.id,p:[t.x,t.y,t.z],v:t.v,d:t.d,n:t.t}}"

@@ -31,12 +31,15 @@ export function verbinden(anfrage, buchse, kopf, { auf, zu }) {
   const l = {
     senden(o, wichtig = true) {
       if (!offen) return;
-      if (!wichtig && buchse.writableLength > 200000) return;
+      if (!wichtig && l.stau) return;
       if (buchse.writableLength > 8e6) return ende();
       rahmen(1, Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)));
     },
     schliessen() { rahmen(8, Buffer.alloc(0)); ende(); },
-    get ping() { return ping; },
+    rtt: 0,
+    halt: false,
+    get ping() { return ping + l.rtt; },
+    get stau() { return l.halt || buchse.writableLength > 200000; },
     empfang: () => {},
   };
   const uhr = setInterval(() => {

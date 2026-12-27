@@ -966,7 +966,11 @@ function spielOeffnen(url, spiel) {
   spielfenster.set(spiel.id, fenster);
   fenster.setMenu(null);
   fenster.maximize();
-  fenster.webContents.session.setPermissionRequestHandler((_wc, recht, cb) => cb(recht === "pointerLock" || recht === "fullscreen"));
+  fenster.webContents.session.setPermissionRequestHandler((_wc, recht, cb, d) => {
+    if (recht === "pointerLock" || recht === "fullscreen" || recht === "clipboard-sanitized-write") return cb(true);
+    const arten = (d && d.mediaTypes) || [];
+    cb(recht === "media" && arten.length > 0 && arten.every((x) => x === "audio") && String((d && d.requestingUrl) || "").startsWith(spiel.herkunft + "/"));
+  });
   fenster.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   fenster.webContents.on("will-navigate", (event, ziel) => {
     if (!ziel.startsWith(spiel.herkunft + "/")) event.preventDefault();

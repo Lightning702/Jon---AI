@@ -28,9 +28,10 @@ export function farbkarte(welt) {
       const k = 1 - glatt(q.r * 0.82, q.r * 1.12, e);
       if (q.grund === 'wald') mix(F.wald, k);
       else if (q.grund === 'sand') mix(F.sand, k);
-      else if (q.grund === 'arena') { mix(F.pflaster, (1 - glatt(q.r * 0.86, q.r * 0.96, e)) * 0.35); } else if (q.grund === 'beton') { mix(n2 > 0.55 ? F.beton : F.erde, k * 0.82); hart = Math.max(hart, k * (n2 > 0.55 ? 0.8 : 0.5)); } else if (q.grund === 'stadt') { mix(F.pflaster, glatt(0.4, 0.6, k) * glatt(0.47, 0.52, n2)); hart = Math.max(hart, glatt(0.4, 0.6, k) * 0.95 * glatt(0.47, 0.52, n2)); } else if (q.grund === 'acker' && x > q.x - 9 && x < q.x + 37 && z > q.z + 5 && z < q.z + 51) { mix(Math.floor(x) % 3 ? F.acker : F.acker2, 0.92); hart = 0.55; }
+      else if (q.grund === 'platz') { const p = 1 - glatt(q.r * 0.94, q.r * 0.99, Math.hypot(x - q.x, z - q.z)); mix(F.pflaster, p * 0.92); hart = Math.max(hart, p * 0.96); } else if (q.grund === 'arena') { mix(F.pflaster, (1 - glatt(q.r * 0.86, q.r * 0.96, e)) * 0.35); } else if (q.grund === 'beton') { mix(n2 > 0.55 ? F.beton : F.erde, k * 0.82); hart = Math.max(hart, k * (n2 > 0.55 ? 0.8 : 0.5)); } else if (q.grund === 'stadt') { mix(F.pflaster, glatt(0.4, 0.6, k) * glatt(0.47, 0.52, n2)); hart = Math.max(hart, glatt(0.4, 0.6, k) * 0.95 * glatt(0.47, 0.52, n2)); } else if (q.grund === 'acker' && x > q.x - 9 && x < q.x + 37 && z > q.z + 5 && z < q.z + 51) { mix(Math.floor(x) % 3 ? F.acker : F.acker2, 0.92); hart = 0.55; }
     }
-    if (y > 24) mix(F.fels, glatt(24, 38, y + n2 * 8) * 0.8);
+    for (const [a, b, e, f] of welt.flaechen || []) if (x > a && x < e && z > b && z < f) { mix(F.beton, 0.9); hart = 0.95; }
+    if (y > 24 && welt.art !== 'training') mix(F.fels, glatt(24, 38, y + n2 * 8) * 0.8);
     if (y > 40) mix(F.schnee, glatt(44, 52, y + (n - 0.5) * 16));
     mix(F.sand, 1 - glatt(1.5, 3.0, y + (n2 - 0.5) * 1.6));
     mix(F.nass, 1 - glatt(0.1, 0.9, y));
@@ -51,6 +52,11 @@ export function farbkarte(welt) {
       for (let m = 0; m < 3; m++) d[o + m] += (f[m] - d[o + m]) * innen;
       d[o + 3] = Math.max(d[o + 3], (innen || (stadt ? aussen * 0.9 : aussen * 0.45)) * 255);
     }
+  }
+  for (const t of welt.teile) {
+    if (!/^boden_(?!gras)/.test(TEILE[t.t].name) || Math.abs(t.y - g.hoehe(t.x, t.z)) > 0.9) continue;
+    const x = Math.floor(t.x - 2 + HALB), z = Math.floor(t.z - 2 + HALB);
+    for (let j = Math.max(0, z); j < Math.min(K, z + 4); j++) for (let i = Math.max(0, x); i < Math.min(K, x + 4); i++) { const o = (j * K + i) * 4; d[o + 3] = Math.max(d[o + 3], 128); }
   }
   return d;
 }
@@ -139,7 +145,7 @@ export class Insel {
       if (hoch < -7) continue;
       for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
         const x = (ci * C + i) * ZELLE - HALB + 2, z = (cj * C + j) * ZELLE - HALB + 2;
-        if (this.welt.art !== 'arena' && x > ANLAGE.x0 && x < ANLAGE.x1 && z > ANLAGE.z0 && z < ANLAGE.z1) continue;
+        if (this.welt.art === 'insel' && x > ANLAGE.x0 && x < ANLAGE.x1 && z > ANLAGE.z0 && z < ANLAGE.z1) continue;
         const a = j * m + i;
         idx.push(a, a + m, a + 1, a + 1, a + m, a + m + 1);
       }
@@ -365,7 +371,7 @@ export class Insel {
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float k;attribute vec3 wo,na;uniform vec3 uOrt,uRing;uniform float uZeit;uniform sampler2D uFarbe;${SCHLUESSEL}varying vec4 vG;varying vec3 vP;${HOEHE_GLSL}${RAUSCH}`)
         .replace('#include <beginnormal_vertex>', 'float w=wo.z*6.28,c=cos(w),s=sin(w);mat2 dr=mat2(c,-s,s,c);vec3 objectNormal=normalize(vec3(dr*na.xy*0.9,1.0).xzy);')
         .replace('#include <begin_vertex>', `float W=uRing.x;vec2 q=mod(wo.xy*W*2.0-uOrt.xz,vec2(W*2.0))-W+uOrt.xz;vec4 f=texture2D(uFarbe,(q+${HALB.toFixed(1)})/${(HALB * 2).toFixed(1)});float e=distance(q,uOrt.xz);
-          float bu=rau(q*0.13),gut=step(f.a,0.3)*smoothstep(1.02,1.35,f.g/max(f.r,0.02))*(1.0-smoothstep(0.7,1.0,e/W))*smoothstep(uRing.y*0.55,uRing.y+0.01,e+0.01);${this.welt.art === 'arena' ? '' : `if(q.x>${(ANLAGE.x0 - 1).toFixed(1)}&&q.x<${(ANLAGE.x1 + 1).toFixed(1)}&&q.y>${(ANLAGE.z0 - 1).toFixed(1)}&&q.y<${(ANLAGE.z1 + 1).toFixed(1)})gut=0.0;`}
+          float bu=rau(q*0.13),gut=step(f.a,0.3)*smoothstep(1.02,1.35,f.g/max(f.r,0.02))*(1.0-smoothstep(0.7,1.0,e/W))*smoothstep(uRing.y*0.55,uRing.y+0.01,e+0.01);${this.welt.art !== 'insel' ? '' : `if(q.x>${(ANLAGE.x0 - 1).toFixed(1)}&&q.x<${(ANLAGE.x1 + 1).toFixed(1)}&&q.y>${(ANLAGE.z0 - 1).toFixed(1)}&&q.y<${(ANLAGE.z1 + 1).toFixed(1)})gut=0.0;`}
           ${blume ? 'gut*=step(0.56,rau(q*0.06+31.0));' : ''}
           float hq=hoehe(q),st=abs(hoehe(q+vec2(1.0,0.0))-hq)+abs(hoehe(q+vec2(0.0,1.0))-hq);gut*=1.0-smoothstep(0.55,0.95,st);
           vec3 p=position*vec3(uRing.z,1.0,uRing.z)*(0.5+wo.z*0.4)*(${blume ? '1.0' : '0.8+bu*0.8'})*gut;p.xz=dr*p.xz;

@@ -1,10 +1,14 @@
 import { TEILE, TEILNR, drehen } from './teile.js';
 import { LOCH } from './welt.js';
-import { formenVon } from './umbau.js';
+import { formenVon, dachhoehe } from './umbau.js';
 
-const G = 8;
-const V = 160;
+const G = 4;
+const V = 320;
+const DICK = 0.2;
+const FEIN = 0.25;
 const schl = (i, j) => (i + V / 2) * V + (j + V / 2);
+const klemm = (u) => (u < 0 ? 0 : u > 1 ? 1 : u);
+const schraeg = (f) => f.art === 'rampe' || f.art === 'spitze';
 
 export class Raum {
   constructor(gelaende) {
@@ -20,7 +24,7 @@ export class Raum {
       const [ax, az] = drehen(f[0], f[2], t.d), [bx, bz] = drehen(f[3], f[5], t.d);
       const k = {
         x0: t.x + Math.min(ax, bx), y0: t.y + f[1], z0: t.z + Math.min(az, bz), x1: t.x + Math.max(ax, bx), y1: t.y + f[4], z1: t.z + Math.max(az, bz),
-        art: f[6] || 'kasten', d: (t.d + (f[7] || 0)) % 4, teil: t, m: 0,
+        art: f[6] || 'kasten', d: (t.d + (f[7] || 0)) % 4, v: f[8] || 0, teil: t, m: 0,
       };
       aus.push(k);
     }
@@ -69,23 +73,18 @@ export class Raum {
   }
 
   static flaeche(f, x, z) {
-    if (f.art === 'spitze') {
-      const u = 1 - Math.max(Math.abs(x - f.teil.x), Math.abs(z - f.teil.z)) / 2;
-      return f.y0 + (f.y1 - f.y0) * Math.max(0, Math.min(1, u));
-    }
+    if (f.art === 'spitze') return f.y0 + (f.y1 - f.y0) * dachhoehe(f.v, klemm((x - f.x0) / (f.x1 - f.x0)), klemm((z - f.z0) / (f.z1 - f.z0)));
     const d = f.d;
     const u = d === 0 ? (f.z1 - z) / (f.z1 - f.z0) : d === 2 ? (z - f.z0) / (f.z1 - f.z0) : d === 1 ? (f.x1 - x) / (f.x1 - f.x0) : (x - f.x0) / (f.x1 - f.x0);
-    return f.y0 + (f.y1 - f.y0) * Math.max(0, Math.min(1, u));
+    return f.y0 + (f.y1 - f.y0) * klemm(u);
   }
 
-  boden(x, z, y, r = 0.3, stufe = 0.55) {
-    let b = this.g.hoehe(x, z);
-    if (b > y + 1.2 && b !== LOCH) b = Math.max(b, -1e9);
-    let teil = null;
-    for (const f of this.nahe(x - r, z - r, x + r, z + r, TMP1)) {
+  boden(x, z, y, r = 0.3, stufe = 0.55, l = null) {
+    let b = this.g.hoehe(x, z), teil = null;
+    for (const f of l || this.nahe(x - r, z - r, x + r, z + r, TMP1)) {
       let h;
-      if (f.art === 'glas') continue;
-      if (f.art === 'rampe' || f.art === 'spitze') {
+      if (f.art === 'glas' || f.x0 > x + r || f.x1 < x - r || f.z0 > z + r || f.z1 < z - r) continue;
+      if (schraeg(f)) {
         if (x < f.x0 - 0.05 || x > f.x1 + 0.05 || z < f.z0 - 0.05 || z > f.z1 + 0.05) continue;
         h = Raum.flaeche(f, x, z);
       } else {
@@ -100,44 +99,94 @@ export class Raum {
     return { y: b, teil };
   }
 
-  schieben(k, r, h, stufe = 0.55) {
+  sperren(l, y, h, stufe, x0, z0, x1, z1, hang = stufe) {
+    KA.length = KR.length = 0;
+    const o = y + h;
+    for (const f of l) {
+      if (f.x0 > x1 || f.x1 < x0 || f.z0 > z1 || f.z1 < z0) continue;
+      const s = schraeg(f), u = y + (s ? hang : stufe);
+      if (f.y1 <= u || f.y0 - (s ? DICK : 0) >= o) continue;
+      if (f.art === 'rund') KR.push((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, (f.x1 - f.x0) / 2);
+      else if (f.art === 'rampe') rampenstreifen(f, u, o);
+      else if (f.art === 'spitze') dachstreifen(f, u, o, x0, z0, x1, z1);
+      else KA.push(f.x0, f.z0, f.x1, f.z1);
+    }
+    return KA.length + KR.length > 0;
+  }
+
+  schieben(k, r, h, stufe = 0.55, l = null, hang = stufe) {
+    const m = r + 0.35, x0 = k.x - m, z0 = k.z - m, x1 = k.x + m, z1 = k.z + m;
+    if (!this.sperren(l || this.nahe(x0, z0, x1, z1, TMP2), k.y, h, stufe, x0, z0, x1, z1, hang)) return false;
     let getroffen = false;
-    for (const f of this.nahe(k.x - r - 0.1, k.z - r - 0.1, k.x + r + 0.1, k.z + r + 0.1, TMP2)) {
-      if (f.art === 'rampe' || f.art === 'spitze') continue;
-      if (f.y1 <= k.y + stufe || f.y0 >= k.y + h) continue;
-      if (f.art === 'rund') {
-        const mx = (f.x0 + f.x1) / 2, mz = (f.z0 + f.z1) / 2, R = (f.x1 - f.x0) / 2 + r;
-        const dx = k.x - mx, dz = k.z - mz, d = Math.hypot(dx, dz);
-        if (d < R) {
-          const q = d > 1e-4 ? R / d : 0;
-          k.x = mx + (d > 1e-4 ? dx * q : R);
-          k.z = mz + dz * q;
-          getroffen = true;
+    for (let n = 0; n < 5; n++) {
+      let neu = false;
+      for (let i = 0; i < KA.length; i += 4) {
+        const a = KA[i], b = KA[i + 1], c = KA[i + 2], e = KA[i + 3];
+        const px = Math.max(a, Math.min(k.x, c)), pz = Math.max(b, Math.min(k.z, e)), dx = k.x - px, dz = k.z - pz, d2 = dx * dx + dz * dz;
+        if (d2 >= r * r - 1e-6) continue;
+        neu = true;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          k.x = px + (dx / d) * r;
+          k.z = pz + (dz / d) * r;
+        } else {
+          const p = k.x - a, q = c - k.x, s = k.z - b, t = e - k.z, w = Math.min(p, q, s, t);
+          if (w === p) k.x = a - r; else if (w === q) k.x = c + r; else if (w === s) k.z = b - r; else k.z = e + r;
         }
-        continue;
       }
-      const px = Math.max(f.x0, Math.min(k.x, f.x1)), pz = Math.max(f.z0, Math.min(k.z, f.z1));
-      const dx = k.x - px, dz = k.z - pz, d2 = dx * dx + dz * dz;
-      if (d2 >= r * r) continue;
+      for (let i = 0; i < KR.length; i += 3) {
+        const mx = KR[i], mz = KR[i + 1], R = KR[i + 2] + r, dx = k.x - mx, dz = k.z - mz, d = Math.hypot(dx, dz);
+        if (d >= R - 1e-6) continue;
+        neu = true;
+        k.x = mx + (d > 1e-4 ? (dx * R) / d : R);
+        k.z = mz + (d > 1e-4 ? (dz * R) / d : 0);
+      }
+      if (!neu) break;
       getroffen = true;
-      if (d2 > 1e-8) {
-        const d = Math.sqrt(d2);
-        k.x = px + (dx / d) * r;
-        k.z = pz + (dz / d) * r;
-      } else {
-        const a = k.x - f.x0, b = f.x1 - k.x, c = k.z - f.z0, e = f.z1 - k.z, m = Math.min(a, b, c, e);
-        if (m === a) k.x = f.x0 - r; else if (m === b) k.x = f.x1 + r; else if (m === c) k.z = f.z0 - r; else k.z = f.z1 + r;
-      }
     }
     return getroffen;
   }
 
-  decke(x, z, y, r, h, ohne = null) {
+  frei(x, y, z, r, h, stufe = 0.55, l = null) {
+    const x0 = x - r, z0 = z - r, x1 = x + r, z1 = z + r;
+    if (!this.sperren(l || this.nahe(x0, z0, x1, z1, TMP2), y, h, stufe, x0, z0, x1, z1)) return true;
+    for (let i = 0; i < KA.length; i += 4) {
+      const dx = x - Math.max(KA[i], Math.min(x, KA[i + 2])), dz = z - Math.max(KA[i + 1], Math.min(z, KA[i + 3]));
+      if (dx * dx + dz * dz < r * r) return false;
+    }
+    for (let i = 0; i < KR.length; i += 3) if (Math.hypot(x - KR[i], z - KR[i + 1]) < KR[i + 2] + r) return false;
+    return true;
+  }
+
+  quer(ax, az, bx, bz, y, h, stufe = 0.55) {
+    const x0 = Math.min(ax, bx), z0 = Math.min(az, bz), x1 = Math.max(ax, bx), z1 = Math.max(az, bz);
+    if (!this.sperren(this.nahe(x0, z0, x1, z1, TMP2), y, h, stufe, x0, z0, x1, z1)) return false;
+    const dx = bx - ax, dz = bz - az;
+    for (let i = 0; i < KA.length; i += 4) {
+      let a = 0, b = 1;
+      for (const [o, r, lo, hi] of [[ax, dx, KA[i], KA[i + 2]], [az, dz, KA[i + 1], KA[i + 3]]]) {
+        if (Math.abs(r) < 1e-9) { if (o < lo || o > hi) { a = 2; break; } continue; }
+        const u = (lo - o) / r, v = (hi - o) / r;
+        a = Math.max(a, Math.min(u, v));
+        b = Math.min(b, Math.max(u, v));
+      }
+      if (a <= b && a > 0) return true;
+    }
+    for (let i = 0; i < KR.length; i += 3) {
+      const q = Math.max(0, Math.min(1, ((KR[i] - ax) * dx + (KR[i + 1] - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(ax + dx * q - KR[i], az + dz * q - KR[i + 1]) < KR[i + 2] && Math.hypot(ax - KR[i], az - KR[i + 1]) > KR[i + 2]) return true;
+    }
+    return false;
+  }
+
+  decke(x, z, y, r, h, ohne = null, l = null) {
     let d = 1e9;
-    for (const f of this.nahe(x - r * 0.7, z - r * 0.7, x + r * 0.7, z + r * 0.7, TMP1)) {
-      if (f.art === 'glas' || f.teil === ohne) continue;
-      if (f.teil.v && (f.art === 'rampe' || f.art === 'spitze') && (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1)) continue;
-      const u = f.art === 'rampe' || f.art === 'spitze' ? Raum.flaeche(f, x, z) - 0.15 : f.y0;
+    const w = r * 0.7;
+    for (const f of l || this.nahe(x - w, z - w, x + w, z + w, TMP1)) {
+      if (f.art === 'glas' || f.teil === ohne || f.x0 > x + w || f.x1 < x - w || f.z0 > z + w || f.z1 < z - w) continue;
+      let u = f.y0;
+      if (f.art === 'rampe') u = Raum.flaeche(f, f.d === 1 ? x + w : f.d === 3 ? x - w : x, f.d === 0 ? z + w : f.d === 2 ? z - w : z) - DICK;
+      else if (f.art === 'spitze') u = Math.min(Raum.flaeche(f, x - w, z - w), Raum.flaeche(f, x + w, z - w), Raum.flaeche(f, x - w, z + w), Raum.flaeche(f, x + w, z + w)) - DICK;
       if (u > y + 0.6 && u < d) d = u;
     }
     return d;
@@ -196,7 +245,32 @@ export class Raum {
   }
 }
 
-const TMP1 = [], TMP2 = [];
+const TMP1 = [], TMP2 = [], KA = [], KR = [];
+
+function rampenstreifen(f, u, o) {
+  const H = f.y1 - f.y0, a = Math.max(0, (u - f.y0) / H), b = Math.min(1, (o + DICK - f.y0) / H);
+  if (b - a < 1e-6) return;
+  const X = f.x1 - f.x0, Z = f.z1 - f.z0;
+  if (f.d === 0) KA.push(f.x0, f.z1 - b * Z, f.x1, f.z1 - a * Z);
+  else if (f.d === 2) KA.push(f.x0, f.z0 + a * Z, f.x1, f.z0 + b * Z);
+  else if (f.d === 1) KA.push(f.x1 - b * X, f.z0, f.x1 - a * X, f.z1);
+  else KA.push(f.x0 + a * X, f.z0, f.x0 + b * X, f.z1);
+}
+
+function dachstreifen(f, u, o, x0, z0, x1, z1) {
+  const H = f.y1 - f.y0, X = f.x1 - f.x0, Z = f.z1 - f.z0;
+  const i0 = Math.max(0, Math.floor((x0 - f.x0) / FEIN)), i1 = Math.min(Math.round(X / FEIN) - 1, Math.floor((x1 - f.x0) / FEIN));
+  const j0 = Math.max(0, Math.floor((z0 - f.z0) / FEIN)), j1 = Math.min(Math.round(Z / FEIN) - 1, Math.floor((z1 - f.z0) / FEIN));
+  for (let j = j0; j <= j1; j++) {
+    let an = -1;
+    for (let i = i0; i <= i1 + 1; i++) {
+      let zu = false;
+      if (i <= i1) { const h = f.y0 + H * dachhoehe(f.v, ((i + 0.5) * FEIN) / X, ((j + 0.5) * FEIN) / Z); zu = h > u && h - DICK < o; }
+      if (zu && an < 0) an = i;
+      else if (!zu && an >= 0) { KA.push(f.x0 + an * FEIN, f.z0 + j * FEIN, f.x0 + i * FEIN, f.z0 + (j + 1) * FEIN); an = -1; }
+    }
+  }
+}
 
 function schnitt(f, o, r, max) {
   if (f.art === 'rund') {
@@ -210,7 +284,7 @@ function schnitt(f, o, r, max) {
   }
   let a = 0, b = max;
   for (let k = 0; k < 3; k++) {
-    const lo = k === 0 ? f.x0 : k === 1 ? f.y0 - (f.art === 'rampe' ? 0.15 : 0) : f.z0, hi = k === 0 ? f.x1 : k === 1 ? f.y1 : f.z1;
+    const lo = k === 0 ? f.x0 : k === 1 ? f.y0 - (schraeg(f) ? 0.15 : 0) : f.z0, hi = k === 0 ? f.x1 : k === 1 ? f.y1 : f.z1;
     if (Math.abs(r[k]) < 1e-9) { if (o[k] < lo || o[k] > hi) return null; continue; }
     let u = (lo - o[k]) / r[k], v = (hi - o[k]) / r[k];
     if (u > v) { const q = u; u = v; v = q; }
@@ -218,11 +292,11 @@ function schnitt(f, o, r, max) {
     if (v < b) b = v;
     if (a > b) return null;
   }
-  if (f.art !== 'rampe' && f.art !== 'spitze') return a;
+  if (!schraeg(f)) return a;
   const ab = (t) => o[1] + r[1] * t - Raum.flaeche(f, o[0] + r[0] * t, o[2] + r[2] * t) + 0.07;
   let vor = ab(a);
   if (Math.abs(vor) < 0.08) return a;
-  const n = Math.max(2, Math.ceil((b - a) / 0.5));
+  const n = Math.max(2, Math.ceil((b - a) / 0.4));
   for (let i = 1; i <= n; i++) {
     const t = a + ((b - a) * i) / n, w = ab(t);
     if (w * vor < 0 || Math.abs(w) < 0.08) {
