@@ -1,0 +1,19 @@
+{
+  "name": "STURMKRONE",
+  "short_name": "STURMKRONE",
+  "description": "Battle Royale mit Bauen und Bearbeiten von FelWorks",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0e1730",
+  "theme_color": "#0e1730",
+  "categories": ["games"],
+  "icons": [
+    { "src": "symbol-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

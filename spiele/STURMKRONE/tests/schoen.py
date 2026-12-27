@@ -1,7 +1,7 @@
 from probe import *
 from matchprobe_z import zustand
 import sys
-E = {'fassung': 3, 'stufe': 'maximal', 'modus': sys.argv[1], 'privat': True, 'grenze': 0, 'schwere': 0, 'skala': 1, 'schatten': 5, 'sicht': 1100, 'gras': 260000, 'texturen': 1024, 'kanten': 'msaa', 'nachbearbeitung': True, 'strahlen': True, 'spiegel': False, 'himmel': 1, 'partikel': 1, 'verdeckung': True, 'figuren': 4, 'detail': 5}
+E = {'fassung': 5, 'stufe': 'maximal', 'modus': sys.argv[1], 'privat': True, 'grenze': 0, 'schwere': 0, 'skala': 1, 'schatten': 5, 'sicht': 1100, 'gras': 260000, 'texturen': 1024, 'kanten': 'msaa', 'nachbearbeitung': True, 'strahlen': True, 'spiegel': False, 'himmel': 1, 'partikel': 1, 'verdeckung': True, 'figuren': 4, 'detail': 5}
 def f(g, d):
     b = lambda n: g.screenshot(path=str(S / (n + '.png')), timeout=120000)
     time.sleep(2); b('m0'); g.click('[data-tu=los]', timeout=60000)

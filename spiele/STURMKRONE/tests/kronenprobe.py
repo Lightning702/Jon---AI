@@ -2,7 +2,7 @@ from probe import *
 from matchprobe_z import zustand
 import sys
 fein = len(sys.argv) > 1
-E = {'fassung': 4, 'stufe': 'mittel', 'skala': .6, 'schatten': 1, 'sicht': 260, 'gras': 0, 'texturen': 256, 'kanten': 'aus', 'nachbearbeitung': False, 'strahlen': False, 'spiegel': False, 'himmel': 0, 'partikel': .5, 'verdeckung': False, 'figuren': 1, 'detail': 1, 'modus': 'krone', 'privat': True, 'schwere': 0}
+E = {'fassung': 5, 'stufe': 'mittel', 'skala': .6, 'schatten': 1, 'sicht': 260, 'gras': 0, 'texturen': 256, 'kanten': 'aus', 'nachbearbeitung': False, 'strahlen': False, 'spiegel': False, 'himmel': 0, 'partikel': .5, 'verdeckung': False, 'figuren': 1, 'detail': 1, 'modus': 'krone', 'privat': True, 'schwere': 0}
 if fein: E.update({'stufe': 'maximal', 'skala': 1, 'schatten': 4, 'sicht': 1100, 'gras': 260000, 'texturen': 1024, 'kanten': 'msaa', 'nachbearbeitung': True, 'strahlen': True, 'himmel': 1, 'verdeckung': True, 'figuren': 4, 'detail': 5})
 LENK = """()=>{const s=krone.spiel,k=s.k,j=s.jagd;if(!j||!s.ich)return {tot:1};let z=null,d=1e9;if(j.k)z=j.k[0]===s.m.id?null:[j.k[1],j.k[3]];else if(j.n>=3)z=[0,4.4];else for(const q of j.s){const e=Math.hypot(q[1]-k.x,q[3]-k.z);if(e<d&&!(window.nein||=new Set()).has(q[0])){d=e;z=[q[1],q[3],q[0]]}}
 if(!z)return {halt:1,j};d=Math.hypot(z[0]-k.x,z[1]-k.z);s.gier=Math.atan2(z[0]-k.x,z[1]-k.z)+(window.um||0);s.neig=-.06;return {d,id:z[2],n:j.n,f:j.f,k:j.k,z:j.z,p:[k.x,k.y,k.z],m:k.modus,l:s.ich.l}}"""

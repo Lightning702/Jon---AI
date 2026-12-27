@@ -16,6 +16,8 @@ export const WAFFEN = {
   raketenwerfer: { name: 'Raketenwerfer', schaden: 95, takt: 1.2, magazin: 1, laden: 3.0, mun: 'rakete', streu: 0.006, kreuz: [0.055, 1], weit: 300, kopf: 1, bau: 330, rueck: 0.035, rakete: true },
 };
 export const waffenfaktor = (stufe) => 1 + stufe * 0.06;
+export const KREUZFELD = 0.88;
+export const kreuzwinkel = (a, zoom, v, boden, duck) => a.kreuz[0] * (1 - zoom * 0.45) * (1 + a.kreuz[1] * (v * 0.1 + (boden ? 0 : 0.8) - (duck ? 0.3 : 0)));
 
 export const HEILUNG = {
   verband: { name: 'Verband', zeit: 3, leben: 15, bis: 75, stapel: 15, menge: 5 },
@@ -132,4 +134,7 @@ export const INSEL = [
   ['kronstadt', 'Kronstadt', 'Die Krone ist heil, die Insel ist frei.'],
 ].map(([id, name, text], i) => ({ id, name, text, ab: ((i + 1) * (i + 6)) / 2, lohn: 100 + i * 25 }));
 export const inselstand = (n = 0) => INSEL.filter((o) => n >= o.ab).length;
-export const MODI = { krone: ['Kronenjagd', 1], kronentrupp: ['Kronenjagd Trupp', 4], solo: ['Solo', 1], duo: ['Duo', 2], trupp: ['Trupp', 4], duell: ['1 gegen 1', 1], schnell: ['Schnelles Gefecht', 1], uebung: ['Übungsinsel', 1] };
+export const MODI = { krone: ['Kronenjagd', 1], kronentrupp: ['Kronenjagd Trupp', 4], solo: ['Solo', 1], duo: ['Duo', 2], trupp: ['Trupp', 4], duell: ['1 gegen 1', 1], schnell: ['Schnelles Gefecht', 1], uebung: ['Übungsinsel', 1], training: ['Trainings-Map', 4] };
+export const WELTART = { duell: 'arena', training: 'training' };
+export const OHNESTURM = ['uebung', 'duell', 'training'];
+export const UNGEWERTET = ['uebung', 'training'];

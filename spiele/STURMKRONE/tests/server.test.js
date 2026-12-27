@@ -6,6 +6,7 @@ import path from 'node:path';
 import { starten } from '../server/start.js';
 import { Konten } from '../server/konten.js';
 import { Runde } from '../server/runde.js';
+import { Halle } from '../server/halle.js';
 import { PUNKTE } from '../gemeinsam/katalog.js';
 
 const ordner = () => fs.mkdtempSync(path.join(os.tmpdir(), 'krone-'));
@@ -68,7 +69,7 @@ test('Schuss, Schild, Bauen, Truhe und Fahrzeug wirken auf dem Server', () => {
   b.schild = 50;
   a.inv[0] = { art: 'sturmgewehr', stufe: 0, mag: 30 };
   a.slot = 1;
-  a.k.zielt = true;
+  Object.assign(a.k, { zielt: true, gier: 0.032, neig: -0.06 });
   for (let i = 0; i < 4; i++) { a.warte = 0; a.rueck = 0; r.feuern(a); }
   assert.ok(b.schild < 50, 'Treffer');
   assert.equal(a.inv[0].mag, 26);
@@ -130,4 +131,21 @@ test('zwei Menschen im selben Match, Bots füllen auf 100 auf, fremde Herkunft f
     assert.ok(abgewiesen);
     a.w.close(); b.w.close();
   } finally { await s.schliessen(); }
+});
+
+test('Bei voller Leitung wartet der Server mit Bildern, statt Neuigkeiten zu verlieren', () => {
+  const post = [], h = new Halle({ mitToken: () => ({ id: 1, name: 'A', ausruestung: {} }), sicht: () => ({ e: 'konto' }), merken() {}, match: () => ({ lohn: [] }), s: { konten: new Map() } }, { wartenPrivat: 0 });
+  clearInterval(h.uhr);
+  const l = { senden: (m) => post.push(m), schliessen() {}, ping: 0, stau: true }, p = h.ankunft(l, '127.0.0.1');
+  p.k = { id: 1, name: 'A', ausruestung: {} };
+  h.spielen(p, { modus: 'training' });
+  for (let i = 0; i < 25; i++) h.rundeTakt(p.runde);
+  assert.equal(p.runde.phase, 'kampf');
+  assert.equal(post.filter((m) => m.e === 'b').length, 0);
+  l.stau = false;
+  h.rundeTakt(p.runde);
+  const b = post.filter((m) => m.e === 'b');
+  assert.equal(b.length, 1);
+  assert.ok(b[0].neu.some((s) => s[0] === p.t.id), 'der eigene Steckbrief kommt im ersten Bild an');
+  h.verlassen(p);
 });

@@ -311,7 +311,7 @@ export class BotHirn {
       return;
     }
     const bau = this.bau;
-    if (bau.kiste || bau.turm) {
+    if (bau.kiste || bau.turm || bau.steg) {
       const g = this.feind || this.ziel, q = this.feind ? this.feind.k : this.ziel || { x: r.sturm.x2, z: r.sturm.z2 };
       if (this.modus === 'kampf' ? !!bau.kiste && !bau.liste.length && !bau.turm : this.modus !== 'heilen' && this.modus !== 'lager') bau.hinaus(q.x - k.x, q.z - k.z, !!g && this.modus === 'kampf');
     }

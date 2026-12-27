@@ -2,13 +2,14 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
-import { WAREN, WARE, STARTAUSRUESTUNG, tagesangebote, tagesaufgaben, tag, INSEL, inselstand } from '../gemeinsam/katalog.js';
+import { WAREN, WARE, STARTAUSRUESTUNG, MODI, tagesangebote, tagesaufgaben, tag, INSEL, inselstand, UNGEWERTET } from '../gemeinsam/katalog.js';
 import { EP_AUFGABE, epVon, stufeVon, imPass } from '../gemeinsam/spielpass.js';
 import { Angebot } from './angebot.js';
 
 const kdf = promisify(scrypt);
 const hash = (t) => createHash('sha256').update(t).digest('hex');
 const gleich = (a, b) => { const x = Buffer.from(hash(a)), y = Buffer.from(hash(b)); return timingSafeEqual(x, y); };
+const HOECHST = { platz: 100, dauer: 3600, punkte: 12000, ausschaltungen: 200, schaden: 60000, truhen: 200, gebaut: 5000, geerntet: 50000, orte: 60, gefahren: 60000, geheilt: 20000, treffer: 5000, schuesse: 9000, splitter: 60, krone: 900 };
 const LEERSTAT = { matches: 0, siege: 0, ausschaltungen: 0, schaden: 0, truhen: 0, gebaut: 0, geerntet: 0, orte: 0, gefahren: 0, geheilt: 0, spielzeit: 0, splitter: 0, top10: 0, meiste: 0, schuesse: 0, treffer: 0 };
 
 export class Speicher {
@@ -112,6 +113,32 @@ export class Konten {
     n = String(n || '').trim().replace(/\s+/g, ' ');
     if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(n)) throw new Error('Der Name braucht 3 bis 16 Buchstaben oder Ziffern.');
     return n;
+  }
+
+  freundeMerken(k, s) {
+    if (typeof s !== 'string' || s.length > 40000 || s === (k.freunde || '')) return;
+    k.freunde = s;
+    this.s.sichern(k);
+  }
+
+  static fremdname(n) {
+    try { return Konten.name(n); } catch { return 'Gast'; }
+  }
+
+  static fremdaussehen(a) {
+    const aus = structuredClone(STARTAUSRUESTUNG), art = (id) => typeof id === 'string' && Object.hasOwn(WARE, id) && WARE[id].art;
+    if (!a || typeof a !== 'object') return aus;
+    for (const n of Object.keys(STARTAUSRUESTUNG)) if (n !== 'emotes' && art(a[n]) === n) aus[n] = a[n];
+    if (Array.isArray(a.emotes)) aus.emotes = Array.from({ length: 6 }, (_, i) => (art(a.emotes[i]) === 'emote' ? a.emotes[i] : null));
+    return aus;
+  }
+
+  static fremdergebnis(e) {
+    if (!e || typeof e !== 'object' || !Object.hasOwn(MODI, e.modus) || UNGEWERTET.includes(e.modus)) return null;
+    const aus = { modus: e.modus };
+    for (const [n, bis] of Object.entries(HOECHST)) aus[n] = Math.max(0, Math.min(bis, Math.round(+e[n]) || 0));
+    aus.platz ||= 100;
+    return aus;
   }
 
   async registrieren(k, name, pass) {
@@ -264,7 +291,7 @@ export class Konten {
     const s = k.stat;
     const lohn = [];
     let pass = null;
-    if (e.modus !== 'uebung') {
+    if (!UNGEWERTET.includes(e.modus)) {
       k.punkte += e.punkte;
       s.matches++;
       if (e.platz === 1) s.siege++;

@@ -44,4 +44,4 @@ def f(g, d):
 
 
 probe.subprocess.Popen = neu
-print(lauf(f, einst={**E1, 'fassung': 4, 'modus': MODUS, 'schwere': 0}, groesse=(1280, 720)))
+print(lauf(f, einst={**E1, 'fassung': 5, 'modus': MODUS, 'schwere': 0}, groesse=(1280, 720)))

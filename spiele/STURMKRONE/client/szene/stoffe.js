@@ -91,6 +91,7 @@ export function stoffAnpassen(mat, { fein = false, wind = 0, blitz = false, bild
       .replace('#include <common>', `#include <common>\n${KOPF_F}${blitz ? 'uniform vec4 uBlitz;' : ''}${schuh ? 'uniform vec4 uSchuh;' : ''}${lack ? 'uniform vec4 uLack;' : ''}${bild ? 'uniform sampler2D uBild; varying vec2 vBild;' : ''}`)
       .replace('#include <map_fragment>', `
         ${wind ? 'if (vStoff == 12) { float nah = length(vViewPosition); if (nah < 4.4 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.8, 4.4, nah)) discard; }' : ''}
+        ${blitz || lack ? 'float dicht = length(vViewPosition); if (dicht < 0.8 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.36, 0.8, dicht)) discard;' : ''}
         vec3 an = abs(vOrtN);
         float dd = ${fein ? 'DICHTE[vStoff] * FEIN[vStoff]' : 'DICHTE[vStoff]'};
         vec2 duv;

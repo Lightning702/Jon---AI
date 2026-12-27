@@ -2,6 +2,22 @@
 
 Alle nennenswerten Änderungen an Jon.
 
+## [4.67.3] — 2026-12-27
+
+### STURMKRONE im Browser, mit Freunden, Voicechat, neuer Bewegung und Trainings-Map
+
+- **Im Browser auf jedem Gerät:** STURMKRONE läuft jetzt auch unter [getjon.info/sturmkrone](https://getjon.info/sturmkrone/), am PC, Tablet und Handy, mit derselben Grafik, ohne Anmeldung und ohne Installation. Auf Touchscreens gibt es eine eigene Steuerung mit Stick, Knöpfen und Baufeld. Spielstand, Skins und Spielpass bleiben im Browser gespeichert.
+- **Freundesliste:** Jede Person hat einen Freundescode. Wer befreundet ist, sieht, wer online ist, und lädt mit einem Klick in die Gruppe ein.
+- **Gruppen über das Internet:** Bis zu vier Personen spielen per Einladung, Link oder Gruppencode zusammen, auch gemischt in Jon und im Browser.
+- **Voicechat:** In der eigenen Gruppe könnt ihr miteinander sprechen, auf Tastendruck oder dauerhaft. Das Mikrofon bleibt aus, bis du es einschaltest, und jede Stimme lässt sich stummschalten.
+- **Trainings-Map:** Waffen, Munition, Baustoffe und Ausdauer sind unendlich, die Bots stehen still und wehren sich nicht. Mit Schießstand, Kastenkampf, Baufeld und Kursen fürs Bearbeiten und Bewegen, bei denen die Zeit läuft.
+- **Bewegung:** Aus dem Sprint rutschst du mit Strg, bergab wird es schneller, und aus dem Rutschen heraus springst du weiter. An Kanten zieht sich die Figur hoch, und Sprinten kostet Ausdauer.
+- **Bauen und Bearbeiten:** Bauteile stehen sofort, ohne auf den Server zu warten, und mit gehaltener Taste baust du im Laufen weiter. Wer will, bearbeitet mit einem einzigen Klick auf ein Feld.
+- **Wände halten dicht:** Durch Wände, Böden, Treppen und Dächer kommt niemand mehr, auch nicht beim Rutschen, Springen oder wenn direkt neben einem gebaut wird.
+- **Pumpen:** Alle Kugeln landen in dem kleinen Viereck.
+- **Felix** hat in allen vier Outfits rotblonde Haare.
+- **Anzeige:** In Häusern wächst kein Gras mehr, mit dem Rücken zur Wand verdeckt der Kopf nicht mehr die Sicht, und das Ergebnisfenster passt auf jeden Bildschirm.
+
 ## [4.67.2] — 2026-12-26
 
 ### STURMKRONE: Fadenkreuze für Pumpen und Raketenwerfer

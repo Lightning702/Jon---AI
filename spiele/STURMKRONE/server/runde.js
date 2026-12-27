@@ -1,15 +1,16 @@
 import { zufall } from '../gemeinsam/zufall.js';
 import { weltBauen, ortBei } from '../gemeinsam/welt.js';
 import { Raum } from '../gemeinsam/raum.js';
-import { TEILE, BAUSTOFF, STOFFE } from '../gemeinsam/teile.js';
-import { neuerKoerper, schritt, blick, auge, kameraOrt, koerperhoehe, DT, TASTE } from '../gemeinsam/bewegung.js';
+import { TEILE, STOFFE, BAUFORM, bauwerte } from '../gemeinsam/teile.js';
+import { neuerKoerper, schritt, blick, auge, kameraOrt, koerperhoehe, packen, DT, HOEHE, TASTE } from '../gemeinsam/bewegung.js';
 import { erlaubt, maskeVon, maskeSetzen } from '../gemeinsam/umbau.js';
 import { bauplatz, bauschluessel, darfBauen, bauteil, nachbarn, gestuetzt, heben, platzGueltig } from '../gemeinsam/bauen.js';
 import { FAHRZEUGE, neuesFahrzeug, fahren } from '../gemeinsam/fahrzeuge.js';
-import { WAFFEN, waffenfaktor, HEILUNG, beuteZiehen, STARTAUSRUESTUNG, WARE, WAREN, PUNKTE, MODI, ALLTAG, DUELL, HILFE } from '../gemeinsam/katalog.js';
+import { WAFFEN, waffenfaktor, KREUZFELD, kreuzwinkel, HEILUNG, beuteZiehen, STARTAUSRUESTUNG, WARE, WAREN, PUNKTE, MODI, ALLTAG, DUELL, HILFE, WELTART, OHNESTURM, UNGEWERTET } from '../gemeinsam/katalog.js';
 import { BotHirn, botname, landeplaetze } from './bots.js';
 import { Wege } from './wege.js';
 import { Kronenjagd } from './krone.js';
+import { Training } from './training.js';
 
 export const PLAETZE = 100;
 export const TICK = 1 / 20;
@@ -19,6 +20,7 @@ const PHASEN = [
 ];
 const KREISE = [{ warten: 90, ziehen: 60, r: 300, schaden: 1 }, { warten: 90, ziehen: 60, r: 220, schaden: 2 }, { warten: 90, ziehen: 60, r: 160, schaden: 3 }];
 const SICHT = 260;
+const STURZ = 18.5;
 const BAUTEN = 420;
 const r1 = (x) => Math.round(x * 100) / 100;
 
@@ -28,7 +30,7 @@ export class Runde {
     Object.assign(this, { nr, saat, modus, plaetze, wartezeit, schwere, melden });
     this.z = zufall(saat * 13 + 5);
     this.hilfe = HILFE[schwere] || HILFE[1];
-    this.welt = weltBauen(saat, modus === 'duell' ? 'arena' : 'insel');
+    this.welt = weltBauen(saat, WELTART[modus] || 'insel');
     this.phasen = modus.startsWith('krone') ? KREISE : PHASEN;
     this.raum = new Raum(this.welt.g);
     this.wege = new Wege(this.raum);
@@ -40,6 +42,7 @@ export class Runde {
     this.zeit = 0;
     this.takt = 0;
     this.plan = new Map();
+    this.sperre = new Map();
     this.beute = new Map();
     this.wagen = new Map();
     this.raum.wagen = this.wagen;
@@ -62,9 +65,10 @@ export class Runde {
     const w = this.z() * Math.PI * 2, q = this.z.von(-90, 90);
     this.flug = { x: Math.cos(w) * -600 - Math.sin(w) * q, z: Math.sin(w) * -600 + Math.cos(w) * q, dx: Math.cos(w), dz: Math.sin(w), t: 0, v: 34, dauer: 1200 / 34, y: 190 };
     if (modus.startsWith('krone')) this.krone = new Kronenjagd(this);
+    if (modus === 'training') this.training = new Training(this);
   }
 
-  beitreten({ name, konto = null, kosmetik, senden = null, bot = false, truppnr = null }) {
+  beitreten({ name, konto = null, kosmetik, senden = null, bot = false, truppnr = null, hirn = null }) {
     if (this.phase !== 'lobby' || this.alle.length >= this.plaetze) return null;
     const t = {
       id: this.id++, name, konto, senden, bot, kos: { ...STARTAUSRUESTUNG, ...kosmetik }, k: neuerKoerper(), leben: 100, schild: 0,
@@ -76,7 +80,7 @@ export class Runde {
     this.alle.push(t);
     this.lebend.push(t);
     this.nachId.set(t.id, t);
-    if (bot) t.hirn = new BotHirn(this, t, this.schwere);
+    if (bot) t.hirn = hirn || new BotHirn(this, t, this.schwere);
     return t;
   }
 
@@ -92,14 +96,16 @@ export class Runde {
   }
 
   auffuellen() {
-    const outfits = WAREN.filter((w) => w.art === 'outfit' && !w.exklusiv).map((w) => w.id);
+    const wenige = (l, n) => { const r = [...l]; while (n && r.length > n) r.splice(this.z.ganz(r.length), 1); return r; }, k = this.kleider;
+    const outfits = wenige(WAREN.filter((w) => w.art === 'outfit' && !w.exklusiv).map((w) => w.id), k && Math.ceil(k * 0.6)), alltag = wenige(ALLTAG, k && Math.floor(k * 0.4));
     const aus = (art) => this.z.aus(WAREN.filter((w) => w.art === art && !w.exklusiv)).id;
     while (this.alle.length < this.plaetze) {
-      this.beitreten({ name: botname(this.z, this.alle.length), bot: true, kosmetik: { outfit: this.z() < 0.45 ? this.z.aus(ALLTAG) : this.z.aus(outfits), picke: aus('picke'), gleiter: aus('gleiter'), ruecken: aus('ruecken'), fahrzeug: aus('fahrzeug'), landung: aus('landung'), emotes: ['emote_jubel', aus('emote')] } });
+      this.beitreten({ name: botname(this.z, this.alle.length), bot: true, kosmetik: { outfit: this.z() < 0.45 ? this.z.aus(alltag) : this.z.aus(outfits), picke: aus('picke'), gleiter: aus('gleiter'), ruecken: aus('ruecken'), fahrzeug: aus('fahrzeug'), landung: aus('landung'), emotes: ['emote_jubel', aus('emote')] } });
     }
   }
 
   start() {
+    if (this.training) return this.training.start();
     this.auffuellen();
     let nr = 1, voll = 0;
     const zugewiesen = new Map();
@@ -211,7 +217,7 @@ export class Runde {
 
   sturmSchritt(dt) {
     const s = this.sturm;
-    if (this.modus === 'uebung' || this.modus === 'duell' || this.phase !== 'kampf') return;
+    if (OHNESTURM.includes(this.modus) || this.phase !== 'kampf') return;
     s.rest -= dt;
     if (s.zieht) {
       const p = this.phasen[s.nr], q = 1 - Math.max(0, s.rest) / p.ziehen;
@@ -254,8 +260,8 @@ export class Runde {
   legen(sachen, x, y, z, weit = 0.9) {
     sachen.forEach((s, i) => {
       const w = (i / sachen.length) * Math.PI * 2 + this.z() * 0.6;
-      const px = x + (sachen.length > 1 ? Math.cos(w) * weit : 0), pz = z + (sachen.length > 1 ? Math.sin(w) * weit : 0);
-      const o = { x: px, z: pz };
+      const o = { x: x + (sachen.length > 1 ? Math.cos(w) * weit : 0), y, z: z + (sachen.length > 1 ? Math.sin(w) * weit : 0) };
+      if (sachen.length > 1 && this.raum.quer(x, z, o.x, o.z, y, 0.6, 0.25)) Object.assign(o, { x, z });
       this.raum.schieben(o, 0.2, 0.5, 0.2);
       const b = this.raum.boden(o.x, o.z, y + 0.4, 0.1, 0.4).y;
       const e = { id: this.id++, ...s, x: r1(o.x), y: r1(b < -100 ? y : this.welt.g.hoehe(o.x, o.z) === -1000 ? b : Math.max(b, -0.6)), z: r1(o.z) };
@@ -286,6 +292,7 @@ export class Runde {
     }
     this.duellSchritt(dt);
     this.krone?.schritt(dt);
+    this.training?.schritt(dt);
     this.sturmSchritt(dt);
     this.wege.takt();
     for (const t of [...this.lebend]) this.teilnehmer(t, dt);
@@ -316,18 +323,19 @@ export class Runde {
       const e = t.hirn.eingabe;
       for (let i = 0; i < oft; i++) this.eingabeWirken(t, e, d);
     } else {
-      if (t.imFlug) { for (const e of t.eingaben) { t.seq = e.s; if (e.t & 16 && this.flug.t > 1) this.abspringen(t); t.letzte = e; } t.eingaben.length = 0; } else {
+      if (t.imFlug) { for (const e of t.eingaben) { if (e.tun) { if (Number.isInteger(e.tun.n)) t.baunr = e.tun.n; continue; } t.seq = e.s; if (e.t & 16 && this.flug.t > 1) this.abspringen(t); t.letzte = e; } t.eingaben.length = 0; } else {
         t.guthaben = Math.min(0.35, (t.guthaben || 0) + dt * 1.05);
         let n = 0;
-        while (t.eingaben.length && t.guthaben >= DT * 0.98 && n++ < 8) {
+        while (t.eingaben.length && (t.eingaben[0].tun || (t.guthaben >= DT * 0.98 && n++ < 8))) {
           const e = t.eingaben.shift();
+          if (e.tun) { this.werken(t, e.tun); continue; }
           t.seq = e.s;
           t.letzte = e;
           t.guthaben -= DT;
           this.eingabeWirken(t, e, DT);
           if (!t.lebt) return;
         }
-        if (t.eingaben.length > 20) t.eingaben.splice(0, t.eingaben.length - 6);
+        if (t.eingaben.length > 24) for (const e of t.eingaben.splice(0, t.eingaben.length - 6)) if (e.tun) this.werken(t, e.tun);
         if (!n && this.takt % 2 === 0 && !t.senden) this.eingabeWirken(t, { t: 0, gier: t.k.gier, neig: 0 }, dt);
       }
     }
@@ -339,7 +347,7 @@ export class Runde {
   }
 
   ortPruefen(t) {
-    const o = this.modus !== 'duell' && t.k.modus === 'fuss' && ortBei(t.k.x, t.k.y, t.k.z);
+    const o = this.modus !== 'duell' && !this.training && t.k.modus === 'fuss' && ortBei(t.k.x, t.k.y, t.k.z);
     if (o && !t.gesehen.has(o.id)) {
       t.gesehen.add(o.id);
       t.stat.orte++;
@@ -348,6 +356,7 @@ export class Runde {
   }
 
   lohn(t, p, text) {
+    if (this.training) return;
     t.stat.punkte += p;
     this.ereignis({ e: 'punkte', p, text }, t);
   }
@@ -366,11 +375,26 @@ export class Runde {
     }
     if (t.heilt && (e.t & 64 || e.t & 128)) t.heilt = null;
     if (t.emote && e.t & 31) t.emote = null;
-    const auf = schritt(k, e, this.raum, dt);
-    if (auf === -1) { this.nahEreignis({ e: 'landung', id: t.id, art: t.kos.landung }, k.x, k.z, 150); } else if (auf > 17.5) this.schaden(t, Math.round((auf - 16) * 6), null, 'sturz');
+    const lief = k.sprint, auf = schritt(k, e, this.raum, dt);
+    if (lief && !k.sprint) t.warte = Math.max(t.warte, 0.18);
+    if (auf === -1) { this.nahEreignis({ e: 'landung', id: t.id, art: t.kos.landung }, k.x, k.z, 150); } else if (auf > STURZ) this.schaden(t, Math.min(Math.ceil(t.leben) - 1, Math.round((auf - STURZ) * 8)), null, 'sturz');
+    if (k.rutsch > 0) this.rempeln(t);
     if (e.t & TASTE.feuer && k.modus === 'fuss') this.feuern(t);
     else t.gedrueckt = false;
     if (e.t & TASTE.nachladen) this.nachladen(t);
+  }
+
+  rempeln(t) {
+    const k = t.k, v = Math.hypot(k.vx, k.vz);
+    if (v < 6) return;
+    for (const p of this.lebend) {
+      if (p === t || p.imFlug || p.sitz || p.fest || p.k.modus !== 'fuss' || (this.trupp > 1 && p.team === t.team) || (p.gerempelt || 0) > this.zeit) continue;
+      const x = p.k.x - k.x, z = p.k.z - k.z;
+      if (Math.abs(x) > 1.15 || Math.abs(z) > 1.15 || Math.hypot(x, z) > 1.15 || x * k.vx + z * k.vz < 0 || Math.abs(p.k.y - k.y) > 1.2 || this.raum.quer(k.x, k.z, p.k.x, p.k.z, k.y + 0.2, 1)) continue;
+      p.gerempelt = this.zeit + 1;
+      Object.assign(p.k, { vx: (k.vx / v) * (v + 1), vz: (k.vz / v) * (v + 1), vy: 5, boden: false, rutsch: 0, klett: 0 });
+      this.nahEreignis({ e: 'rempler', id: p.id, p: [r1(p.k.x), r1(p.k.y), r1(p.k.z)] }, p.k.x, p.k.z, 80);
+    }
   }
 
   halt(t) {
@@ -435,28 +459,21 @@ export class Runde {
     const lauf = Math.hypot(k.vx, k.vz) / 7;
     const streu = (a.fern && zielt ? a.zielstreu : a.streu * (zielt ? 0.55 : 1)) * (1 + lauf * 0.7 + (k.boden ? 0 : 0.8) - (k.duck ? 0.3 : 0)) + t.rueck * 0.3;
     t.rueck = Math.min(0.09, t.rueck + a.rueck);
-    const kam = t.bot ? auge(k) : kameraOrt(k, zielt, this.raum);
-    const mitte = blick(k.gier, k.neig);
-    const ziel = this.zielpunkt(t, kam, mitte, a.weit * 1.5);
-    const muendung = auge(k);
+    const kam = t.bot ? auge(k) : kameraOrt(k, zielt, this.raum), mitte = blick(k.gier, k.neig), muendung = auge(k);
     muendung[1] -= 0.12;
-    const linie = [];
-    const summe = new Map();
+    const c = Math.cos(k.gier), si = Math.sin(k.gier), sn = Math.sin(k.neig), cn = Math.cos(k.neig);
+    const feld = a.kugeln && a.kreuz && !t.bot ? KREUZFELD * Math.tan(kreuzwinkel(a, zielt ? 1 : 0, lauf * 7, k.boden, k.duck)) * 0.9 : 0, reihe = Math.ceil(Math.sqrt(a.kugeln || 1));
+    const linie = [], summe = new Map(), ort = (q) => (((q + this.z.von(0.12, 0.88)) / reihe) * 2 - 1) * feld;
     for (let i = 0; i < (a.kugeln || 1); i++) {
-      let d = [ziel[0] - muendung[0], ziel[1] - muendung[1], ziel[2] - muendung[2]];
-      const l = Math.hypot(...d) || 1;
-      const w1 = this.z() * Math.PI * 2, s = Math.sqrt(this.z()) * streu;
-      const c = Math.cos(k.gier), si = Math.sin(k.gier);
-      d = [d[0] / l + c * Math.cos(w1) * s, d[1] / l + Math.sin(w1) * s, d[2] / l - si * Math.cos(w1) * s];
-      const n = Math.hypot(...d);
-      d = d.map((x) => x / n);
+      const w1 = this.z() * Math.PI * 2, q = Math.sqrt(this.z()) * streu, x = feld ? ort(i % reihe) : Math.cos(w1) * q, y = feld ? ort((i / reihe) | 0) : Math.sin(w1) * q;
+      const tr = this.schuss(t, kam, einheit([mitte[0] - c * x - si * sn * y, mitte[1] + cn * y, mitte[2] + si * x - c * sn * y]), muendung, a.weit * 2);
       if (a.rakete) {
+        const d = tr.t > 0.8 ? einheit(tr.p.map((v, n) => v - muendung[n])) : mitte;
         this.raketen.push({ id: this.id++, x: muendung[0] + d[0], y: muendung[1] + d[1], z: muendung[2] + d[2], d, v: 42, rest: 6, wer: t, w });
         continue;
       }
-      const tr = this.treffer(t, muendung, d, a.weit * 2);
-      linie.push([r1(muendung[0] + d[0] * tr.t), r1(muendung[1] + d[1] * tr.t), r1(muendung[2] + d[2] * tr.t), tr.wer ? 2 : tr.teil ? 1 : 0]);
-      const fall = tr.t <= a.weit * 0.5 ? 1 : Math.max(0.35, 1 - (tr.t - a.weit * 0.5) / (a.weit * 1.7));
+      linie.push([...tr.p.map(r1), tr.wer ? 2 : tr.teil ? 1 : 0]);
+      const fall = feld ? Math.max(0.3, Math.min(1, 1.25 - tr.t * 0.05)) : tr.t <= a.weit * 0.5 ? 1 : Math.max(0.35, 1 - (tr.t - a.weit * 0.5) / (a.weit * 1.7));
       if (tr.wer) {
         const s2 = summe.get(tr.wer) || { s: 0, kopf: false, t: tr.t };
         s2.s += a.schaden * waffenfaktor(w.stufe) * fall * (tr.kopf ? a.kopf : 1);
@@ -470,9 +487,11 @@ export class Runde {
     this.nahEreignis({ e: 'schuss', id: t.id, w: w.art, l: linie }, k.x, k.z, 300);
   }
 
-  zielpunkt(t, kam, r, weit) {
-    const tr = this.treffer(t, kam, r, weit);
-    return [kam[0] + r[0] * tr.t, kam[1] + r[1] * tr.t, kam[2] + r[2] * tr.t];
+  schuss(t, kam, r, muendung, weit) {
+    const o = auge(t.k), v = Math.max(0, o.reduce((q, x, i) => q + (x - kam[i]) * r[i], 0)), s = kam.map((x, i) => x + r[i] * v);
+    const tr = this.treffer(t, s, r, weit), p = s.map((x, i) => x + r[i] * tr.t), d = p.map((x, i) => x - muendung[i]), l = Math.hypot(...d) || 1e-6, n = d.map((x) => x / l);
+    const nah = this.treffer(t, muendung, n, Math.min(l, 4));
+    return nah.t < Math.min(l - 0.3, 3.99) ? { ...nah, p: muendung.map((x, i) => x + n[i] * nah.t) } : { ...tr, t: l, p };
   }
 
   treffer(t, o, r, weit) {
@@ -532,7 +551,7 @@ export class Runde {
 
   teilSchaden(teil, n, wer) {
     const e = this.raum.teile.get(teil.id);
-    if (!e || (this.modus === 'duell' && !teil.form)) return;
+    if (!e || ((this.modus === 'duell' || this.training) && !teil.form)) return;
     teil.hp -= n;
     if (teil.hp <= 0) this.teilWeg(teil);
     else {
@@ -549,7 +568,7 @@ export class Runde {
     if (!teil.form) return;
     const s = bauschluessel(teil.form, teil);
     this.plan.delete(s);
-    if (kette) this.haltPruefen(teil);
+    if (kette) { this.sperre.set(s, this.zeit + 0.15); this.haltPruefen(teil); }
   }
 
   haltPruefen(teil) {
@@ -572,14 +591,21 @@ export class Runde {
     }
   }
 
+  werken(t, m) {
+    if (Number.isInteger(m.n)) t.baunr = m.n;
+    if (m.a === 'bau') this.bauen(t, m.f, m.s, m.d | 0, platzGueltig(t.k, m.f, m.p, m.h));
+    else this.aendern(t, this.plan.get(String(m.k))?.id ?? m.id, m.v, m.d);
+  }
+
   bauen(t, form, stoff, dreh, ort = null) {
     if (!t.lebt || t.sitz || t.k.modus !== 'fuss' || !STOFFE.includes(stoff) || this.phase === 'ende') return false;
-    const a = BAUSTOFF[stoff];
-    if (t.mat[stoff] < a.kosten || (t.bauwarte || 0) > this.zeit) return false;
+    if (!BAUFORM.includes(form)) return false;
+    const a = bauwerte(form, stoff), ab = Math.max(t.bauwarte || 0, this.zeit - 0.3);
+    if (t.mat[stoff] < a.kosten || ab > this.zeit) return false;
     const p = ort || bauplatz(t.k, form, dreh | 0, this.raum, this.plan);
-    if (!darfBauen(p, form, this.raum, this.plan)) return false;
+    if ((this.sperre.get(bauschluessel(form, p)) || 0) > this.zeit || !darfBauen(p, form, this.raum, this.plan)) return false;
     t.mat[stoff] -= a.kosten;
-    t.bauwarte = this.zeit + 0.07;
+    t.bauwarte = ab + 0.05;
     t.stat.gebaut++;
     t.emote = null;
     const teil = { id: this.id++, t: bauteil(form, stoff), x: p.x, y: p.y, z: p.z, d: p.d, hp: a.start, max: a.hp, wuchs: (a.hp - a.start) / a.zeit, form, stoff, wer: t.team, bot: t.bot, seit: this.zeit };
@@ -587,7 +613,7 @@ export class Runde {
     this.plan.set(bauschluessel(form, p), teil);
     const hub = p.hoch && this.plan.has(bauschluessel(form, { ...p, y: p.y - 3 })) ? 2 : 1;
     if (hub > 1) t.bauwarte = this.zeit + 0.3;
-    this.ereignis({ e: 'teil', t: brief(teil), wer: t.id, h: hub });
+    this.ereignis({ e: 'teil', t: brief(teil), wer: t.id, h: hub, n: t.baunr });
     this.anheben(teil, t, hub);
     return teil;
   }
@@ -610,7 +636,7 @@ export class Runde {
     this.raum.hinein(teil);
     this.anheben(teil);
     t.stat.umgebaut = (t.stat.umgebaut || 0) + 1;
-    this.ereignis({ e: 'aendern', t: brief(teil), wer: t.id });
+    this.ereignis({ e: 'aendern', t: brief(teil), wer: t.id, n: t.baunr });
     return true;
   }
 
@@ -626,6 +652,7 @@ export class Runde {
 
   bauSchritt(dt) {
     if (this.takt % 4) return;
+    if (this.sperre.size > 60) for (const [s, z] of this.sperre) if (z < this.zeit) this.sperre.delete(s);
     for (const p of this.plan.values()) if (p.wuchs && p.hp < p.max) {
       p.hp = Math.min(p.max, p.hp + p.wuchs * dt * 4);
       if (p.hp >= p.max) p.wuchs = 0;
@@ -677,7 +704,7 @@ export class Runde {
       else if (art === 'sturm') n = Math.max(1, Math.round(n * this.hilfe.sturm));
       t.wund = this.zeit;
     }
-    if (this.modus === 'uebung' && !t.bot) n = Math.min(n, t.leben + t.schild - 1);
+    if (UNGEWERTET.includes(this.modus) && !t.bot) n = Math.min(n, t.leben + (direkt || art === 'sturz' ? 0 : t.schild) - 1);
     let rest = n;
     const vorher = t.schild;
     if (!direkt && art !== 'sturz') { const s = Math.min(t.schild, rest); t.schild -= s; rest -= s; }
@@ -692,7 +719,7 @@ export class Runde {
   }
 
   ausschalten(t, von, art, kopf, weit = 0) {
-    if (art !== 'verlassen' && this.phase === 'kampf' && this.modus !== 'uebung' && !this.duell && !this.krone && t.lebt && this.lebend.every((p) => p.team === t.team)) { t.leben = Math.max(1, t.leben); return; }
+    if (art !== 'verlassen' && this.phase === 'kampf' && !UNGEWERTET.includes(this.modus) && !this.duell && !this.krone && t.lebt && this.lebend.every((p) => p.team === t.team)) { t.leben = Math.max(1, t.leben); return; }
     if (!t.lebt) return;
     t.lebt = false;
     t.leben = 0;
@@ -704,7 +731,7 @@ export class Runde {
     const sachen = t.inv.filter(Boolean).map((s) => ({ ...s }));
     for (const [m, n] of Object.entries(t.mun)) if (n > 0) sachen.push({ art: 'mun_' + m, menge: n });
     for (const [m, n] of Object.entries(t.mat)) if (n > 0) sachen.push({ art: 'mat_' + m, menge: Math.min(n, 200) });
-    if (this.phase !== 'ende' && !t.imFlug && !this.duell) this.legen(this.krone ? sachen.map((s) => ({ ...s, bis: this.zeit + 75 })) : sachen, t.k.x, t.k.y + 0.1, t.k.z, 1.1);
+    if (this.phase !== 'ende' && !t.imFlug && !this.duell && !this.training) this.legen(this.krone ? sachen.map((s) => ({ ...s, bis: this.zeit + 75 })) : sachen, t.k.x, t.k.y + 0.1, t.k.z, 1.1);
     if (von) {
       von.stat.ausschaltungen++;
       this.lohn(von, PUNKTE.ausschaltung, `${t.name} ausgeschaltet`);
@@ -735,7 +762,7 @@ export class Runde {
     if (!this.krone && this.trupp > 1 && teams.has(t.team) && this.phase !== 'ende') return;
     t.fertig = true;
     t.platz ||= teams.has(t.team) ? 1 : teams.size + 1;
-    if (this.modus === 'uebung') t.stat.punkte = 0;
+    if (UNGEWERTET.includes(this.modus)) t.stat.punkte = 0;
     else if (this.duell) { if (t.platz === 1) this.lohn(t, PUNKTE.duell, 'Duell gewonnen'); }
     else {
       const teile = [[PUNKTE.beendet, 'Match beendet']];
@@ -751,7 +778,7 @@ export class Runde {
   }
 
   siegPruefen() {
-    if (this.phase === 'lobby' || this.duell || this.krone) return;
+    if (this.phase === 'lobby' || this.duell || this.krone || this.training) return;
     const teams = new Set(this.lebend.map((p) => p.team));
     if (teams.size > 1 || (this.modus === 'uebung' && teams.size === 1 && this.plaetze === 1)) return;
     this.phase = 'ende';
@@ -796,8 +823,17 @@ export class Runde {
   }
 
   selbstNehmen(t) {
-    for (const b of this.beute.values()) {
-      if ((b.art[3] === '_') && Math.hypot(b.x - t.k.x, b.y - t.k.y, b.z - t.k.z) < 2.1) this.nehmen(t, b.id);
+    const G = 4, k = t.k, stand = Math.floor(this.takt / 5);
+    if (this.kleinStand !== stand) {
+      this.kleinStand = stand;
+      this.klein = new Map();
+      for (const b of this.beute.values()) if (b.art[3] === '_') {
+        const s = Math.floor(b.x / G) * 1000 + Math.floor(b.z / G), l = this.klein.get(s);
+        if (l) l.push(b); else this.klein.set(s, [b]);
+      }
+    }
+    for (let i = Math.floor((k.x - 2.1) / G); i <= Math.floor((k.x + 2.1) / G); i++) for (let j = Math.floor((k.z - 2.1) / G); j <= Math.floor((k.z + 2.1) / G); j++) {
+      for (const b of this.klein.get(i * 1000 + j) || []) if (Math.hypot(b.x - k.x, b.y - k.y, b.z - k.z) < 2.1) this.nehmen(t, b.id);
     }
   }
 
@@ -883,13 +919,14 @@ export class Runde {
     if (!f) return;
     f.leute.splice(f.leute.indexOf(t), 1);
     f.eingabe = null;
-    const w = FAHRZEUGE[f.art].r + 0.7;
-    for (const s of [1, -1]) {
-      const o = { x: f.x + Math.cos(f.gier) * w * s, y: f.y + 0.3, z: f.z - Math.sin(f.gier) * w * s };
-      const n = { ...o };
-      if (!this.raum.schieben(n, 0.36, 1.8) || s < 0) { Object.assign(t.k, n); break; }
+    const w = FAHRZEUGE[f.art].r + 0.7, s = Math.sin(f.gier), c = Math.cos(f.gier);
+    Object.assign(t.k, { x: f.x, y: f.y + FAHRZEUGE[f.art].h, z: f.z });
+    for (const [a, b] of [[w, 0], [-w, 0], [0, -w - 0.9], [0, w + 0.9], [w, -w], [-w, -w]]) {
+      const x = f.x + c * a + s * b, z = f.z - s * a + c * b, y = Math.max(f.y - 1.5, this.raum.boden(x, z, f.y + 0.3, 0.3, 0.6).y);
+      if (y > f.y + 1.4 || !this.raum.frei(x, y, z, 0.36, HOEHE) || this.raum.quer(f.x, f.z, x, z, f.y + 0.3, 1.2)) continue;
+      Object.assign(t.k, { x, y, z });
+      break;
     }
-    t.k.y = Math.max(t.k.y, this.raum.boden(t.k.x, t.k.z, f.y + 1, 0.3, 1).y);
     Object.assign(t.k, { vx: Math.sin(f.gier) * f.tempo * 0.4, vz: Math.cos(f.gier) * f.tempo * 0.4, vy: 0, boden: false });
   }
 
@@ -916,7 +953,7 @@ export class Runde {
         if (t.sitz || t.imFlug || t.k.modus === 'luft' || (fahrer && t.team === fahrer.team)) continue;
         if (Math.hypot(t.k.x - f.x, t.k.z - f.z) < a.r + 0.5 && Math.abs(t.k.y - f.y) < a.h && (t.angefahren || 0) < this.zeit) {
           t.angefahren = this.zeit + 0.8;
-          t.k.vx = Math.sin(f.gier) * f.tempo * 0.9; t.k.vz = Math.cos(f.gier) * f.tempo * 0.9; t.k.vy = 5; t.k.boden = false;
+          if (!t.fest) { t.k.vx = Math.sin(f.gier) * f.tempo * 0.9; t.k.vz = Math.cos(f.gier) * f.tempo * 0.9; t.k.vy = 5; t.k.boden = false; }
           this.schaden(t, Math.round(Math.abs(f.tempo) * 1.8 * Math.sqrt(a.schwer)), fahrer, 'fahrzeug');
         }
       }
@@ -961,21 +998,22 @@ export class Runde {
       case 'e': {
         if (!Array.isArray(m.l)) return;
         for (const e of m.l.slice(0, 12)) {
-          const [s, tt, g, n] = e;
+          const [s, tt, g, n, q] = e;
           if (![s, tt, g, n].every(Number.isFinite) || s <= (t.letzteSeq || 0)) continue;
           t.letzteSeq = s;
-          t.eingaben.push({ s, t: tt | 0, gier: g, neig: Math.max(-1.45, Math.min(1.45, n)) });
+          t.eingaben.push({ s, t: tt | 0, gier: g, neig: Math.max(-1.45, Math.min(1.45, n)), quer: Number.isFinite(q) ? Math.max(-0.4, Math.min(0.4, q)) : 0 });
         }
         return;
       }
       case 'slot': return this.waehlen(t, m.i | 0);
       case 'nutzen': return this.nutzen(t, m.id | 0);
-      case 'bau': return this.bauen(t, m.f, m.s, m.d | 0, platzGueltig(t.k, m.f, m.p, m.h));
-      case 'aendern': return this.aendern(t, m.id, m.v, m.d);
+      case 'bau':
+      case 'aendern': { if (t.eingaben.length < 60) t.eingaben.push({ s: t.letzteSeq || 0, tun: m }); return; }
       case 'reparieren': return this.reparieren(t, m.id);
       case 'weg': return this.fallenlassen(t, m.i | 0);
       case 'tausch': return this.tauschen(t, m.x, m.y);
       case 'emote': return this.emote(t, m.id || null);
+      case 'training': return this.training?.befehl(t, m);
       case 'zuschauen': { if (t.lebt || !this.lebend.length) return; const i = this.lebend.findIndex((p) => p.id === t.schautZu); t.schautZu = this.lebend[(i + (m.r < 0 ? this.lebend.length - 1 : 1)) % this.lebend.length].id; }
     }
   }
@@ -998,7 +1036,7 @@ export class Runde {
       if (!t.kennt.has(p.id)) { t.kennt.set(p.id, 1); neu.push(this.steckbrief(p)); }
       const h = this.halt(p), k = p.k;
       leute.push([p.id, r1(k.x), r1(k.y), r1(k.z), r1(k.gier), r1(k.neig),
-        (k.boden ? 1 : 0) | (k.duck ? 2 : 0) | (k.klett ? 4096 : 0) | (k.sprint ? 4 : 0) | (k.zielt ? 8 : 0) | (k.modus === 'luft' ? 16 : 0) | (k.gleiter ? 32 : 0) | (k.wasser ? 64 : 0) | (p.laedt ? 128 : 0) | (p.heilt ? 256 : 0) | (p.schiesst > 0 ? 512 : 0) | (p.sitz ? 1024 : 0) | (k.rutsch > 0 ? 2048 : 0) | ((p.hiebe & 7) << 12),
+        (k.boden ? 1 : 0) | (k.duck ? 2 : 0) | (k.klett ? 32768 : 0) | (k.sprint ? 4 : 0) | (k.zielt ? 8 : 0) | (k.modus === 'luft' ? 16 : 0) | (k.gleiter ? 32 : 0) | (k.wasser ? 64 : 0) | (p.laedt ? 128 : 0) | (p.heilt ? 256 : 0) | (p.schiesst > 0 ? 512 : 0) | (p.sitz ? 1024 : 0) | (k.rutsch > 0 ? 2048 : 0) | ((p.hiebe & 7) << 12),
         h ? h.art : 0, p.emote || 0, p.sitz ? p.sitz.wagen : 0, h?.stufe || 0]);
     }
     for (const f of this.wagen.values()) if (Math.hypot(f.x - o.x, f.z - o.z) < SICHT) wagen.push([f.id, f.art, r1(f.x), r1(f.y), r1(f.z), r1(f.gier), r1(f.nx), r1(f.nz), r1(f.tempo), r1(f.lenk), f.lack, Math.round(f.hp), r1(f.quer), r1(f.vy)]);
@@ -1017,12 +1055,13 @@ export class Runde {
       if (plus.length) b.bp = plus;
       if (minus.length) b.bm = minus;
       if (this.krone) b.kj = this.krone.bild(t);
+      if (this.trupp > 1 && t.team) b.tr = this.alle.filter((p) => p.team === t.team && p !== t).slice(0, 3).map((p) => [p.id, p.name, p.lebt ? Math.ceil(p.leben) : 0, p.lebt ? Math.ceil(p.schild) : 0]);
       const s = this.sturm;
       b.st = [r1(s.x), r1(s.z), r1(s.r), r1(s.x2), r1(s.z2), r1(s.r2), s.nr, s.zieht ? 1 : 0, Math.round(Math.max(0, Math.min(999, s.rest))), s.schaden];
     }
     if (t.lebt) {
       const k = t.k;
-      b.ich = { k: [k.x, k.y, k.z, k.vx, k.vy, k.vz, k.boden ? 1 : 0, k.duck ? 1 : 0, k.modus, k.gleiter ? 1 : 0, k.sprungalt ? 1 : 0, k.wasser ? 1 : 0, k.rutsch, k.rutschalt ? 1 : 0, k.klett || 0], l: Math.ceil(t.leben), sch: Math.ceil(t.schild), slot: t.slot, inv: t.inv.map((x) => x && [x.art, x.stufe ?? 0, x.mag ?? x.menge]), mun: Object.values(t.mun), mat: Object.values(t.mat), la: t.laedt ? r1(1 - t.laedt.rest / t.laedt.dauer) : 0, he: t.heilt ? r1(1 - t.heilt.rest / t.heilt.dauer) : 0, sitz: t.sitz ? [t.sitz.wagen, t.sitz.platz] : 0, aus: t.stat.ausschaltungen, p: t.stat.punkte, rk: r1(t.rueck) };
+      b.ich = { k: packen(k), bn: t.baunr || 0, l: Math.ceil(t.leben), sch: Math.ceil(t.schild), slot: t.slot, inv: t.inv.map((x) => x && [x.art, x.stufe ?? 0, x.mag ?? x.menge]), mun: Object.values(t.mun), mat: Object.values(t.mat), la: t.laedt ? r1(1 - t.laedt.rest / t.laedt.dauer) : 0, he: t.heilt ? r1(1 - t.heilt.rest / t.heilt.dauer) : 0, sitz: t.sitz ? [t.sitz.wagen, t.sitz.platz] : 0, aus: t.stat.ausschaltungen, p: t.stat.punkte, rk: r1(t.rueck) };
       if (this.takt % 5 === 0) this.selbstNehmen(t);
     } else b.zu = t.schautZu;
     if (!t.lebt && !this.nachId.get(t.schautZu)?.lebt && this.lebend.length) t.schautZu = this.lebend[0].id;
@@ -1031,6 +1070,7 @@ export class Runde {
 }
 
 const LEER = new Map();
+const einheit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 
 function kugelTreffer(o, r, x, y, z, R) {
   const dx = o[0] - x, dy = o[1] - y, dz = o[2] - z, b = dx * r[0] + dy * r[1] + dz * r[2], c = dx * dx + dy * dy + dz * dz - R * R, w = b * b - c;

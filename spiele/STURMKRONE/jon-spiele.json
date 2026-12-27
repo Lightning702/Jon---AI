@@ -1,7 +1,7 @@
 {
   "sammlung": "FelWorks Game Collection",
   "herausgeber": "FelWorks",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "spiele": [
     {
       "id": "sturmkrone",
@@ -12,10 +12,10 @@
       "server": "server/start.js",
       "port": 8770,
       "vorschau": "vorschau/sturmkrone.jpg",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "kurz": "Die Krone ist zerbrochen. Sammle drei Splitter und halte sie 90 Sekunden.",
-      "beschreibung": "Eine Maschine hat den Sturm geweckt und die Sturmkrone zerbrochen. In der Kronenjagd sammelst du drei Splitter, schmiedest die Krone in Kronstadt und hältst sie 90 Sekunden, während alle hinter dir her sind. Wer ausscheidet, fliegt wieder ein. Jeder Sieg befreit einen der elf Orte der Insel. Dazu gibt es Solo, Duo, Trupp, 1 gegen 1 in der Arena, das Schnelle Gefecht und die Übungsinsel, gegen Bots oder echte Spieler im selben Netz. Du hebst Waffen auf, baust Wände und Treppen, schneidest Türen, Fenster und Durchgänge hinein, fährst Fahrzeuge und holst dir mit Punkten Outfits, Spitzhacken, Gleiter und Emotes, ganz ohne echtes Geld. Im Spielpass warten 30 Stufen mit exklusiven Skins, Emotes und Fahrzeugen, die es im Item-Shop nicht gibt. Dein Outfit bleibt gespeichert.",
-      "steuerung": "WASD laufen · Maus zielen · Linksklick schießen · Umschalt sprinten · Leertaste springen und Gleiter · Strg ducken und rutschen · F Spitzhacke · 1-5 Inventar · E benutzen und aufheben · Q bauen · G Bauteil bearbeiten · B Emotes · Tab Inventar · M Karte · alle Tasten in den Einstellungen änderbar · F11 Vollbild"
+      "beschreibung": "Eine Maschine hat den Sturm geweckt und die Sturmkrone zerbrochen. In der Kronenjagd sammelst du drei Splitter, schmiedest die Krone in Kronstadt und hältst sie 90 Sekunden, während alle hinter dir her sind. Wer ausscheidet, fliegt wieder ein. Jeder Sieg befreit einen der elf Orte der Insel. Dazu gibt es Solo, Duo, Trupp, 1 gegen 1 in der Arena, das Schnelle Gefecht, die Übungsinsel und die Trainings-Map mit unendlich allem. Du spielst gegen Bots, gegen echte Spieler im selben Netz oder mit bis zu drei Freunden über das Internet, auf Wunsch mit Voicechat. Du hebst Waffen auf, baust Wände und Treppen, schneidest Türen, Fenster und Durchgänge hinein, fährst Fahrzeuge und holst dir mit Punkten Outfits, Spitzhacken, Gleiter und Emotes, ganz ohne echtes Geld. Im Spielpass warten 30 Stufen mit exklusiven Skins, Emotes und Fahrzeugen, die es im Item-Shop nicht gibt. Dein Outfit bleibt gespeichert.",
+      "steuerung": "WASD laufen · Maus zielen · Linksklick schießen · Umschalt sprinten · Leertaste springen und Gleiter · Strg ducken und rutschen · F Spitzhacke · 1-5 Inventar · E benutzen und aufheben · Q bauen · G Bauteil bearbeiten · B Emotes · Tab Inventar · M Karte · Y sprechen im Voicechat · alle Tasten in den Einstellungen änderbar · F11 Vollbild"
     }
   ]
 }

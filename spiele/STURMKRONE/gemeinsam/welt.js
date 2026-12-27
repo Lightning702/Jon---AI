@@ -1,5 +1,6 @@
 import { zufall, rauschen } from './zufall.js';
 import { TEILNR, drehen } from './teile.js';
+import { trainingBauen, trainingshoehe } from './training.js';
 
 export const HALB = 512;
 export const ZELLE = 4;
@@ -35,6 +36,7 @@ export class Gelaende {
     this.art = art;
     this.h = new Float32Array(N * N);
     if (art === 'arena') return this.arena(rauschen(saat + 1), rauschen(saat + 2));
+    if (art === 'training') return this.training(rauschen(saat + 1), rauschen(saat + 2));
     const r1 = rauschen(saat + 1), r2 = rauschen(saat + 2), r3 = rauschen(saat + 3);
     for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
@@ -69,6 +71,10 @@ export class Gelaende {
       const fern = glatt(300, 360, d) * (1 - glatt(400, 470, d)) * Math.max(0, r2(x / 80 + 3, z / 80, 4) - 0.36) * 190;
       this.h[j * N + i] = Math.max(-9 + (huegel + 9) * land, -9 + fern);
     }
+  }
+
+  training(r1, r2) {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.h[j * N + i] = trainingshoehe(i * ZELLE - HALB, j * ZELLE - HALB, r1, r2);
   }
 
   loch(x, z) {
@@ -130,7 +136,7 @@ export function arenaBauen(saat) {
 
 export function weltBauen(saat, art = 'insel') {
   if (art === 'arena') return arenaBauen(saat);
-  const g = new Gelaende(saat);
+  const g = new Gelaende(saat, art);
   const z = zufall(saat * 31 + 7);
   const teile = [], truhen = [], funde = [], plaetze = [], strassen = [];
   const belegt = [];
@@ -159,7 +165,7 @@ export function weltBauen(saat, art = 'insel') {
     }
   };
 
-  const haus = (x0, z0, b, t, y, { art = 'putz', stock = 1, dach = 'rot', boden = 'holz', wohnen = true, laden = false, seite = 0, tor = false, truhe = 0.75 } = {}) => {
+  const haus = (x0, z0, b, t, y, { art = 'putz', stock = 1, dach = 'rot', boden = 'holz', wohnen = true, laden = false, seite = 0, tor = false, truhe = 0.75, leer = false } = {}) => {
     sperre(x0 - 1.5, z0 - 1.5, x0 + b * 4 + 1.5, z0 + t * 4 + 1.5);
     const erstes = teile.length, ton = Math.abs(Math.round(x0 * 7.3 + z0 * 13.7));
     const tx = z.ganz(b), tz = Math.min(1, t - 1);
@@ -175,6 +181,7 @@ export function weltBauen(saat, art = 'insel') {
           if (aufTreppe) setze('treppe', cx, yy, cz, 0);
           else if (!ueberTreppe && !(treppe && i === sx && j === tz + 1) && !(s === 0 && i === tx && (seite === 0 ? j === t - 1 : j === 0))) {
             const ecke = z();
+            if (leer && (seite ? j === 0 : j === t - 1)) continue;
             if (wohnen && ecke < 0.62) moebel(z.aus(s ? ['bett', 'regal', 'bett', 'sitz'] : ['sitz', 'essen', 'kueche', 'regal']), cx, yy, cz, j === 0 ? 0 : j === t - 1 ? 2 : i === 0 ? 1 : 3);
             else if (!wohnen && ecke < 0.4) moebel(z.aus(['lager', 'regal']), cx, yy, cz, j === 0 ? 0 : 2);
             if (z() < 0.42) funde.push([cx + z.von(-0.9, 0.9), yy + 0.05, cz + z.von(-0.4, 0.4)]);
@@ -227,6 +234,8 @@ export function weltBauen(saat, art = 'insel') {
     }
     for (let i = erstes; i < teile.length; i++) teile[i].ton = ton;
   };
+
+  if (art === 'training') return trainingBauen({ g, saat, z, teile, setze, haus });
 
   const ort = Object.fromEntries(ORTE.map((o) => [o.id, o]));
   const streu = (name, o, anzahl, r0, r1, abst, extra) => {

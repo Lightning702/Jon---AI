@@ -2,15 +2,23 @@ from probe import *
 from PIL import Image
 from figurprobe import E
 wer = sys.argv[1].split(',')
-LAGEN = [(dict(vx=0, vz=6, sprint=True, halt='sturmgewehr'), .9, 0), (dict(halt='sturmgewehr', zielt=True, schiesst=True), .5, 0), (dict(vz=4, halt='pistole'), 2.7, 0), (dict(duck=True, halt='schrotflinte', zielt=True), 5.4, 0), (dict(boden=False, vy=3), .5, 1), (dict(emote='_'), .4, 2)]
+aus = sys.argv[2] if len(sys.argv) > 2 else 'laufprobe'
+GEWEHR = dict(halt='sturmgewehr')
+LAGEN = [
+    (dict(vx=0, vz=5.5, **GEWEHR), .9, 0), (dict(vx=0, vz=7.4, sprint=True, **GEWEHR), .9, 0), (dict(vx=0, vz=7.4, sprint=True, **GEWEHR), 3.7, 0), (dict(vz=7.4, sprint=True, halt='hacke'), 3.9, 0),
+    (dict(vz=9, rutscht=True, duck=True, **GEWEHR), 1.35, 0), (dict(vz=9, rutscht=True, duck=True, **GEWEHR), .4, 0), (dict(vz=9, rutscht=True, duck=True, zielt=True, **GEWEHR), .9, 0), (dict(vz=9, rutscht=True, duck=True, halt='hacke'), 1.2, 0),
+    (dict(vz=4, duck=True, **GEWEHR), .9, 0), (dict(boden=False, vy=3, vz=6, sprint=True, **GEWEHR), .9, 0),
+]
 def f(g, d):
     g.evaluate("()=>{document.querySelector('#menue').style.opacity=0;const m=krone.menue;m.malen=()=>{}}")
-    B = Image.new('RGB', (300 * len(LAGEN), 400 * len(wer)))
+    n, zeilen = 5, len(LAGEN) // 5
+    B = Image.new('RGB', (330 * n, 430 * zeilen * len(wer)))
     for y, w in enumerate(wer):
-        g.evaluate("(w)=>{const r=krone.raum,k=krone.menue.k.ausruestung;r.zeigen({...k,outfit:w,ruecken:'ruck_rucksack'},null);r.zieht=true;}", w); time.sleep(2.5)
+        g.evaluate("(w)=>{const r=krone.raum,k=krone.menue.k.ausruestung;r.zeigen({...k,outfit:w,ruecken:'ruck_keins'},null);r.zieht=true;}", w)
+        g.wait_for_function("krone.raum.figur&&krone.raum.figur.bereit", timeout=60000)
         for x, (z, dreh, st) in enumerate(LAGEN):
-            g.evaluate("([z,q,s])=>{const r=krone.raum;r.zustand={boden:true,halt:null,...z};if(z.emote)r.zustand.emote=(krone.menue.k.ausruestung.emotes||[]).find(Boolean)||'tanz';r.dreh=q;r.figur.setzeStufe(s)}", [z, dreh, st]); time.sleep(.75)
-            p = S / 'lp.png'; g.screenshot(path=str(p), timeout=120000)
-            b = Image.open(p); B.paste(b.crop((430, 60, 910, 700)).resize((300, 400)), (300 * x, 400 * y))
-    B.save(S / 'laufprobe.png')
-lauf(f, einst=E, groesse=(1280, 760))
+            b = raumbild(g, z, dreh, st, .9, 6.2)
+            q = b.height * 330 / 430 / 2
+            B.paste(b.crop((int(b.width / 2 - q), 0, int(b.width / 2 + q), b.height)).resize((330, 430)), (330 * (x % n), 430 * (y * zeilen + x // n)))
+    B.save(S / (aus + '.png'))
+if __name__ == '__main__': lauf(f, einst=E, groesse=(900, 700))

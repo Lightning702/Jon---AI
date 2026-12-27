@@ -8,21 +8,43 @@ Sturmkrone zerbrochen.
 Sammle drei Splitter, schmiede die Krone in Kronstadt und halte sie 90 Sekunden. Wer ausscheidet,
 fliegt wieder ein. Mit jedem Sieg wird einer der elf Orte der Insel frei.
 
-Weitere Modi: Kronenjagd Trupp, Solo, Duo, Trupp, 1 gegen 1, Schnelles Gefecht, Übungsinsel.
-Gegen Bots oder gegen echte Spieler, die denselben Server im Netz erreichen.
+Weitere Modi: Kronenjagd Trupp, Solo, Duo, Trupp, 1 gegen 1, Schnelles Gefecht, Übungsinsel,
+Trainings-Map. Gegen Bots, mit Freunden über das Internet oder gegen echte Spieler, die denselben
+Server im Netz erreichen.
+
+## Trainings-Map
+
+Waffen, Munition, Baustoffe und Ausdauer sind unendlich. Die Bots stehen still und wehren sich nicht.
+Es gibt Schießstand, Nahkampf, Kastenkampf, Baufeld, Fuhrpark und Häuserkampf, dazu zwei Kurse mit
+Zeitmessung fürs Bearbeiten und für die Bewegung. Das Arsenal öffnet mit Tab, am Handy über den
+Rucksack.
+
+## Freunde, Gruppen und Voicechat
+
+Jede Person hat einen Freundescode. Wer befreundet ist, sieht, wer online ist, und lädt in die eigene
+Gruppe ein. Beitreten geht auch mit Gruppencode oder Link, höchstens zu viert, und Jon und Browser
+spielen zusammen. Im Voicechat hören sich nur Personen derselben Gruppe. Das Mikrofon ist aus, bis man
+es einschaltet, gesprochen wird mit gehaltener Taste Y oder dauerhaft.
+
+Wer die Gruppe leitet, führt das Match. Die anderen verbinden sich direkt über WebRTC. Zum Finden
+dienen zwei öffentliche MQTT-Vermittler, die nur verschlüsselte Nachrichten sehen. Einen
+Umleitungsserver gibt es nicht, deshalb kommt zwischen manchen Netzen keine Verbindung zustande.
 
 ## Steuerung
 
 | Taste | Aktion |
 |---|---|
 | W A S D, Maus | Laufen, umsehen |
-| Umschalt, Leertaste, Strg | Sprinten, springen und Gleiter, ducken und rutschen |
+| Umschalt, Leertaste, Strg oder C | Sprinten, springen und Gleiter, ducken und im Sprint rutschen |
 | Linksklick, Rechtsklick, R | Schießen, zielen, nachladen |
 | F, 1 bis 5 | Spitzhacke, Waffen |
 | E | Aufheben und benutzen |
 | Q | Baumodus, darin Z Wand, T Boden, Feststelltaste Treppe, V Dach |
 | G oder M4 | Eigenes Bauteil bearbeiten: einmal drücken, Felder auswählen, loslassen übernimmt. Rechtsklick setzt zurück |
 | B, M, Tab | Emotes, Karte, Inventar |
+| Y | Im Voicechat sprechen |
+
+Auf Touchscreens erscheinen Stick und Knöpfe von selbst.
 
 ## Bearbeiten
 
@@ -54,6 +76,16 @@ und Preis und beginnt eine neue Saison. Das gilt für alle, die auf diesem Serve
 Spiel aus dem Projektordner, schreibt „Als Standard für alle übernehmen“ die Auswahl nach
 `gemeinsam/angebot.json`. Sie gilt dann mit der nächsten Version für alle.
 
+## Im Browser
+
+Unter [getjon.info/sturmkrone](https://getjon.info/sturmkrone/) läuft dasselbe Spiel ohne eigenen
+Server: Die Halle aus `server/` arbeitet dort als Worker im Browser, der Spielstand bleibt im Browser
+gespeichert, und die Modelle sind auf etwa ein Viertel verkleinert.
+
+`npm run bau` legt die fertigen Skripte in `web/fertig/` ab. `node web/auslegen.mjs` stellt daraus den
+Ordner `website/sturmkrone/` zusammen, Netlify ruft das beim Veröffentlichen selbst auf.
+`node tests/netzdienst.mjs` startet einen Testserver mit eigenem Vermittler.
+
 ## Starten und bauen
 
 Jon startet den Server selbst. Von Hand:
@@ -73,6 +105,7 @@ Die Modelle entstehen in Blender: `sh modelle/bau.sh figuren.py`, ebenso `saison
 | `client/` | Anzeige, Eingabe, Ton, Menüs |
 | `server/` | Match, Bots, Konten, Shop, Spielpass, Kronenjagd |
 | `gemeinsam/` | Regeln, die Server und Client teilen |
+| `web/` | Browser-Version |
 | `modelle/` | Blender-Skripte |
 | `oeffentlich/` | Fertiger Bau |
 | `tests/` | Prüfungen |

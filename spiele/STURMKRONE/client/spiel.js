@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { weltBauen } from '../gemeinsam/welt.js';
 import { Raum } from '../gemeinsam/raum.js';
 import { TEILE, BAUFORM, STOFFE, BAUSTOFF } from '../gemeinsam/teile.js';
-import { neuerKoerper, schritt, DT, TASTE, kameraOrt, koerperhoehe, blick } from '../gemeinsam/bewegung.js';
-import { FELDER, erlaubt, felder, maskeVon, wegFelder, wegWeiter, wegZahl } from '../gemeinsam/umbau.js';
+import { neuerKoerper, schritt, entpacken, DT, TASTE, kameraOrt, koerperhoehe, blick } from '../gemeinsam/bewegung.js';
+import { FELDER, einfach, erlaubt, felder, maskeSetzen, maskeVon, treppenweg, wegFelder, wegWeiter } from '../gemeinsam/umbau.js';
 import { umbauraster } from './szene/umbauraster.js';
-import { bauplatz, darfBauen, bauschluessel, heben } from '../gemeinsam/bauen.js';
+import { umbaunetz } from './szene/umbaunetz.js';
+import { bauplatz, bauteil, darfBauen, bauschluessel, heben } from '../gemeinsam/bauen.js';
 import { FAHRZEUGE, fahren } from '../gemeinsam/fahrzeuge.js';
-import { WAFFEN, HEILUNG, STUFEN, WARE, MUNITION, STOFFNAME, KRONE, MODI } from '../gemeinsam/katalog.js';
+import { WAFFEN, HEILUNG, STUFEN, WARE, MUNITION, STOFFNAME, KRONE, MODI, WELTART, OHNESTURM } from '../gemeinsam/katalog.js';
 import { Himmel, WETTER } from './szene/himmel.js';
 import { Insel } from './szene/insel.js';
+import { Schilder } from './szene/schilder.js';
 import { Figur, dingstoff } from './szene/figur.js';
 import { Effekte } from './szene/effekte.js';
 import { DINGE, WAGEN, TEILGEO, MASSE, wagenLaden } from './szene/modelle.js';
@@ -17,6 +19,7 @@ import { stoffmaterial, stoffWerte } from './szene/stoffe.js';
 import { spiele, dauerton, ohrSetzen, stille } from './klang.js';
 import { einstellungen, senkrecht } from './einstellungen.js';
 import { belegung, passt, alleTasten } from './tasten.js';
+import { finger } from './finger.js';
 
 const MAUSGRAD = (0.5555 * Math.PI) / 180;
 
@@ -88,26 +91,33 @@ export class Spiel {
     this.laeuft = false;
     this.kamera = new THREE.PerspectiveCamera(68, 1, 0.08, 1700);
     this.tasten = new Set();
-    for (const [e, f] of Object.entries({ b: 'bild', schuss: 'schuss', weg: 'weg', teil: 'teil', aendern: 'aendern', aus: 'aus', knall: 'knall', hieb: 'hieb', truhe: 'truhe', kapsel: 'kapsel', landung: 'landung', traf: 'traf', getroffen: 'getroffen', ernte: 'ernte', punkte: 'punkte', nahm: 'nahm', sturm: 'sturmMeldung', sturmzieht: 'sturmZieht', sieg: 'sieg', ergebnis: 'ergebnis', start: 'startMeldung', splitter: 'splitter', krone: 'krone', wieder: 'wieder', zurueck: 'zurueck', teilhp: 'teilhp', aufgaben: 'aufgaben', spielpass: 'spielpass', griff: 'griff', duell: 'duell', duellpunkt: 'duellpunkt' })) netz.auf(e, (m) => this.laeuft && this['m_' + f]?.(m));
+    this.spaet = new Set();
+    this.seit = new Map();
+    this.schritte = 0;
+    for (const [e, f] of Object.entries({ b: 'bild', schuss: 'schuss', weg: 'weg', teil: 'teil', aendern: 'aendern', aus: 'aus', knall: 'knall', hieb: 'hieb', truhe: 'truhe', kapsel: 'kapsel', landung: 'landung', traf: 'traf', getroffen: 'getroffen', ernte: 'ernte', punkte: 'punkte', nahm: 'nahm', sturm: 'sturmMeldung', sturmzieht: 'sturmZieht', sieg: 'sieg', ergebnis: 'ergebnis', start: 'startMeldung', splitter: 'splitter', krone: 'krone', wieder: 'wieder', zurueck: 'zurueck', teilhp: 'teilhp', aufgaben: 'aufgaben', spielpass: 'spielpass', griff: 'griff', duell: 'duell', duellpunkt: 'duellpunkt', rempler: 'rempler', versetzt: 'versetzt', raeumen: 'raeumen', kurs: 'kurs', meldetext: 'meldetext' })) netz.auf(e, (m) => { if (this.laeuft) this['m_' + f]?.(m); else this.vorrat?.push([f, m]); });
     this.eingabenHoeren();
   }
 
   starten(m) {
+    const vorrat = this.vorrat || [];
     this.beenden();
     const e = einstellungen();
     this.m = m;
     this.szene = new THREE.Scene();
     this.himmel = new Himmel(this.szene, this.buehne.r);
-    this.wetter = Object.keys(WETTER)[[0, 0, 1, 2, 0, 3, 1][m.saat % 7]];
+    this.wetter = Object.keys(WETTER)[m.modus === 'training' ? 0 : [0, 0, 1, 2, 0, 3, 1][m.saat % 7]];
     this.himmel.setze(this.wetter);
-    this.welt = weltBauen(m.saat, m.modus === 'duell' ? 'arena' : 'insel');
+    this.welt = weltBauen(m.saat, WELTART[m.modus] || 'insel');
     this.raum = new Raum(this.welt.g);
+    this.raum.kraftfrei = m.modus === 'training';
+    this.ohneladen = false;
     let id = 1;
     const weg = new Set(m.weg);
     this.welt.teile = this.welt.teile.filter((t) => { t.id = id++; return !weg.has(t.id); });
     for (const t of this.welt.teile) this.raum.hinein(t);
     this.insel = new Insel(this.szene, this.welt, this.himmel);
     this.effekte = new Effekte(this.szene);
+    this.schilder = this.welt.schilder ? new Schilder(this.szene, this.welt.schilder) : null;
     this.plan = new Map();
     for (const t of m.teile) this.teilDazu(t);
     this.leute = new Map();
@@ -143,6 +153,9 @@ export class Spiel {
     this.lauf = false;
     this.tot = false;
     this.umbau = null;
+    this.vorab = new Map();
+    this.baunr = 0;
+    this.frisch = [];
     this.flieger = [];
     this.n = 0;
     this.sieger = null;
@@ -160,6 +173,7 @@ export class Spiel {
     this.laeuft = true;
     this.kamera.position.set(60, 90, 160);
     this.hud.start(this, m);
+    for (const [f, q] of vorrat) this['m_' + f]?.(q);
   }
 
   regeln() {
@@ -175,14 +189,17 @@ export class Spiel {
 
   beenden() {
     this.laeuft = false;
+    this.vorrat = null;
     stille();
     if (!this.szene) return;
     for (const f of this.leute.values()) f.figur?.entfernen();
     this.insel.entfernen();
+    this.schilder?.entfernen();
     this.himmel.entfernen();
     this.szene = null;
     this.hud.ende();
     if (document.pointerLockElement) document.exitPointerLock();
+    this.feld?.bild(0);
   }
 
   truheDazu(i, x, y, z, d, edel, auf) {
@@ -227,17 +244,73 @@ export class Spiel {
     return t;
   }
 
+  platzVon([, t, x, y, z, d]) { return bauschluessel(TEILE[t].bau, { x, y, z, d }); }
+
   m_teil(m) {
-    const t = this.teilDazu(m.t), s = TEILE[t.t].stoff, k = this.k;
-    if (m.wer === this.m.id && this.ich && !this.ich.sitz && k.modus === 'fuss') { const vor = [k.x, k.y, k.z]; if (heben(k, t, this.raum, m.h)) this.nachgleiten(vor); }
-    spiele('bau', { x: t.x, y: t.y + 1, z: t.z }, 60, s);
-    this.effekte.wolke([t.x, t.y + 0.3, t.z], 6, { farbe: { holz: '#e0b070', stein: '#c8c4bc', metall: '#bcd0e0' }[s], gr: 0.4, gr2: 1.1, t: 0.5, a: 0.4, brems: 3 }, 3, 0.6);
+    const s = this.platzVon(m.t);
+    if (m.wer === this.m.id && this.bestaetigt(s, m)) return;
+    if (this.plan.has(s)) this.zuruecknehmen(s, null);
+    const t = this.teilDazu(m.t);
+    if (m.wer === this.m.id) this.anheben(t, m.h);
+    if (!m.still) this.baufest(t);
   }
 
-  m_aendern(m) { this.teilFort(m.t[0]); this.teilDazu(m.t); spiele('bau', { x: m.t[2], y: m.t[3], z: m.t[4] }, 40, 'holz'); }
+  m_aendern(m) {
+    const s = this.platzVon(m.t), l = this.vorab.get(s);
+    if (m.wer === this.m.id && this.bestaetigt(s, m)) return;
+    if (l) { l[0].alt = m.t; return; }
+    this.teilFort(m.t[0]);
+    const t = this.teilDazu(m.t);
+    if (!m.still) this.baufest(t, 'holz');
+  }
+
+  bestaetigt(s, m) {
+    const l = this.vorab.get(s), i = l ? l.findIndex((q) => q.n === m.n) : -1;
+    if (i < 0) return false;
+    const jung = l[i + 1], da = this.plan.get(s), neu = jung && da ? [m.t[0], da.t, da.x, da.y, da.z, da.d, da.v, m.t[7]] : m.t;
+    l.splice(0, i + 1);
+    if (jung) jung.alt = m.t; else this.vorab.delete(s);
+    if (da && da.id === neu[0] && da.t === neu[1] && da.d === neu[5] && da.v === neu[6]) return true;
+    if (da) this.teilFort(da.id);
+    this.teilDazu(neu);
+    return true;
+  }
+
+  zuruecknehmen(s, alt) {
+    const da = this.plan.get(s);
+    this.vorab.delete(s);
+    if (da) this.teilFort(da.id);
+    if (alt) this.teilDazu(alt);
+  }
+
+  anheben(t, hub) {
+    const k = this.k, vor = [k.x, k.y, k.z];
+    if (this.ich && !this.ich.sitz && k.modus === 'fuss' && heben(k, t, this.raum, hub)) this.nachgleiten(vor);
+  }
+
+  baufest(t, klang = TEILE[t.t].stoff) {
+    const s = TEILE[t.t].stoff, z = { x: t.x, y: t.y + 1, z: t.z }, c = this.kamera.position;
+    spiele('bau', z, 60, klang);
+    if (Math.hypot(t.x - c.x, t.z - c.z) > 70) return;
+    this.effekte.wolke([t.x, t.y + 0.3, t.z], 6, { farbe: { holz: '#e0b070', stein: '#c8c4bc', metall: '#bcd0e0' }[s], gr: 0.4, gr2: 1.1, t: 0.5, a: 0.4, brems: 3 }, 3, 0.6);
+    let f = this.frisch.find((q) => q.t >= 1);
+    if (!f) {
+      if (this.frisch.length > 11) return;
+      f = { g: new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })) };
+      f.g.renderOrder = 6;
+      this.szene.add(f.g);
+      this.frisch.push(f);
+    }
+    f.t = 0;
+    f.id = t.id;
+    f.g.geometry = t.v ? umbaunetz(t.t, t.v) : TEILGEO[TEILE[t.t].name];
+    f.g.position.set(t.x, t.y, t.z);
+    f.g.rotation.y = (t.d * Math.PI) / 2;
+  }
 
   m_weg(m) {
-    const a = TEILE[m.t];
+    const a = TEILE[m.t], fort = this.raum.teile.get(m.id)?.t;
+    if (fort?.form) this.vorab.delete(bauschluessel(fort.form, fort));
     this.teilFort(m.id);
     const d = Math.hypot(m.p[0] - this.kamera.position.x, m.p[2] - this.kamera.position.z);
     if (d < 130 && !a.zier) { this.effekte.bruch(m.p, a.stoff, a.hp < 130 ? 0.45 : 1); spiele('bruch', { x: m.p[0], y: m.p[1], z: m.p[2] }, 90, a.stoff); }
@@ -267,6 +340,7 @@ export class Spiel {
   m_landung(m) { const f = this.leute.get(m.id); if (!f) return; this.effekte.landung([f.x, f.y, f.z], m.art); spiele('landung', m.id === this.m.id ? null : f, 60); if (f.figur) f.figur.stauch = 1; }
   m_traf(m) { this.hud.treffer(m, this.kamera); spiele('traf', null, 90, m.kopf); const f = this.leute.get(m.id); f?.figur?.blitzen(m.schild ? 0.5 : 1, m.schild ? 0.85 : 1, 1); if (m.tot) spiele('aus'); }
   m_getroffen(m) { if (m.art !== 'sturm') { spiele('autsch'); this.wackeln = Math.max(this.wackeln || 0, 0.5); } this.hud.getroffen(m, this.gier, this.k); }
+  m_rempler(m) { const o = { x: m.p[0], y: m.p[1], z: m.p[2] }; spiele('rempler', m.id === this.m.id ? null : o, 60); this.effekte.wolke([o.x, o.y + 0.7, o.z], 12, { farbe: ['#fff', '#e8dcc0'], gr: 0.3, gr2: 0.9, t: 0.4, a: 0.55, brems: 3 }, 4, 1); if (m.id === this.m.id) this.wackeln = Math.max(this.wackeln || 0, 0.9); }
   m_ernte(m) { this.hud.ernte(m); }
   m_punkte(m) { this.hud.punkte(m); spiele('punkte'); }
   m_spielpass(m) { this.hud.spielpass(m); }
@@ -281,7 +355,7 @@ export class Spiel {
     this.effekte.verschwinden(m.p);
     if (f) { this.leuteWeg(m.id); }
     this.hud.aus(m);
-    if (m.id === this.m.id) { this.tot = true; this.bauAus(); if (this.m.modus !== 'duell') spiele('ende'); }
+    if (m.id === this.m.id) { this.tot = true; for (const [s, l] of [...this.vorab]) this.zuruecknehmen(s, l[0].alt); this.bauAus(); if (this.m.modus !== 'duell') spiele('ende'); }
   }
 
   m_sieg(m) {
@@ -331,16 +405,38 @@ export class Spiel {
 
   m_duell(m) {
     this.tot = false;
-    this.lauf = false;
     this.offen.length = 0;
+    this.hinsetzen(m);
+    this.hud.duell(m);
+  }
+
+  hinsetzen(m) {
+    this.lauf = false;
     this.k = Object.assign(neuerKoerper(...m.p), { gier: m.gier });
     this.alt = { x: m.p[0], y: m.p[1], z: m.p[2] };
     this.fehler.set(0, 0, 0);
     this.gier = m.gier;
     this.neig = 0;
     this.bauAus();
-    this.hud.duell(m);
   }
+
+  m_versetzt(m) {
+    this.offen = this.offen.filter((e) => e.n || e.s > m.s);
+    this.hinsetzen(m);
+    this.effekte.wolke([m.p[0], m.p[1] + 0.8, m.p[2]], 24, { farbe: ['#8fd8ff', '#fff'], art: 1, gr: 0.3, gr2: 0.05, t: 0.7, a: 1.2, brems: 2 }, 3.4, 1.4);
+    spiele('gleiter');
+  }
+
+  m_raeumen(m) {
+    for (const id of m.ids) {
+      const t = this.teilFort(id);
+      if (t?.form) this.vorab.delete(bauschluessel(t.form, t));
+    }
+    spiele('bruch', null, 60, 'holz');
+  }
+
+  m_kurs(m) { this.hud.kurs(m); spiele(m.zeit ? (m.neu ? 'aus' : 'punkte') : 'klick'); }
+  m_meldetext(m) { this.hud.meldetext(m.text); }
 
   m_duellpunkt(m) { this.hud.duellpunkt(m); spiele(m.gewonnen ? 'aus' : 'ende'); }
 
@@ -391,6 +487,7 @@ export class Spiel {
     this.flug = b.f || null;
     if (b.st) this.sturm = { x: b.st[0], z: b.st[1], r: b.st[2], x2: b.st[3], z2: b.st[4], r2: b.st[5], nr: b.st[6], zieht: b.st[7], rest: b.st[8], schaden: b.st[9] };
     if (b.kj) this.jagd = b.kj;
+    if (b.tr) this.trupp = b.tr;
     this.zu = b.zu;
     if (b.ich) this.abgleichen(b);
     else this.ich = null;
@@ -401,9 +498,11 @@ export class Spiel {
     const drin = this.flug?.[4];
     const altSitz = this.ich?.sitz;
     this.ich = i;
-    [k.x, k.y, k.z, k.vx, k.vy, k.vz] = i.k;
-    k.boden = !!i.k[6]; k.duck = !!i.k[7]; k.modus = i.k[8]; k.gleiter = !!i.k[9]; k.sprungalt = !!i.k[10]; k.wasser = !!i.k[11]; k.rutsch = i.k[12]; k.rutschalt = !!i.k[13]; k.klett = i.k[14] || 0;
-    while (this.offen.length && this.offen[0].s <= b.s) this.offen.shift();
+    entpacken(k, i.k);
+    this.baunr = Math.max(this.baunr, i.bn);
+    while (this.offen.length && (this.offen[0].n ? this.offen[0].n <= i.bn : this.offen[0].s <= b.s)) this.offen.shift();
+    for (const [s, l] of [...this.vorab]) if (l[0].n <= i.bn) this.zuruecknehmen(s, l[0].alt);
+    for (const e of this.offen) if (e.stoff !== undefined) i.mat[e.stoff] -= 10;
     if (drin) { this.offen.length = 0; return; }
     if (i.sitz) {
       const w = this.wagen.get(i.sitz[0]);
@@ -417,7 +516,14 @@ export class Spiel {
       return;
     }
     for (const w of this.wagen.values()) w.sim = null;
-    for (const e of this.offen) schritt(k, e, this.raum);
+    for (const e of this.offen) if (e.neu) { const t = this.plan.get(e.ort); if (t) this.raum.hinaus(t.id); }
+    for (const e of this.offen) {
+      if (!e.n) { schritt(k, e, this.raum); continue; }
+      const t = this.plan.get(e.ort);
+      if (!t) continue;
+      if (e.neu) this.raum.hinein(t);
+      heben(k, t, this.raum, e.hub);
+    }
     this.nachgleiten(vor);
   }
 
@@ -438,22 +544,42 @@ export class Spiel {
     if (farbe) { const s = new THREE.Mesh(SCHEINGEO, scheinstoff(farbe)); if (stufe >= 3) s.scale.set(1.3, 1.8, 1.3); const kr = new THREE.Mesh(RINGGEO, ringstoff(farbe)); kr.position.y = 0.04; g.add(s, kr); }
     g.position.set(x, y, z);
     this.szene.add(g);
-    this.beute.set(id, { id, art, x, y, z, stufe, menge, g, o });
+    this.beute.set(id, { id, art, x, y, z, stufe, menge, g, o, abgelegt: this.zeit - (this.abgelegt ?? -9) < 1.5 && Math.hypot(x - this.k.x, z - this.k.z) < 4 });
   }
 
+  runter(code) {
+    this.spaet.delete(code);
+    if (this.tasten.has(code)) return;
+    this.tasten.add(code);
+    this.seit.set(code, this.schritte);
+    this.taste(code);
+  }
+
+  hoch(code) {
+    if (!this.tasten.has(code)) return;
+    if (this.laeuft && this.phase !== 'lobby' && this.seit.get(code) === this.schritte) this.spaet.add(code); else this.tasten.delete(code);
+    if (!this.laeuft) return;
+    if (passt('emote', code)) this.hud.rad(false);
+    if (this.umbau && passt('feuer', code)) this.umbauLoslassen();
+  }
+
+  loslassen() {
+    for (const c of this.spaet) if (this.seit.get(c) !== this.schritte) { this.tasten.delete(c); this.spaet.delete(c); }
+  }
+
+  allesLos() { this.tasten.clear(); this.spaet.clear(); }
+
   eingabenHoeren() {
-    const lw = this.buehne.r.domElement;
-    const runter = (code) => { if (this.tasten.has(code)) return; this.tasten.add(code); this.taste(code); };
-    const hoch = (code) => { this.tasten.delete(code); if (!this.laeuft) return; if (passt('emote', code)) this.hud.rad(false); if (this.umbau && passt('feuer', code)) this.umbauLoslassen(); };
+    const lw = this.buehne.r.domElement, runter = (c) => this.runter(c), hoch = (c) => this.hoch(c);
     addEventListener('keydown', (e) => {
       if (!this.laeuft || this.hud.schreibt() || !document.querySelector('#reglerfenster').hidden) return;
       if (alleTasten().has(e.code) || e.code === 'Slash') e.preventDefault();
       if (!e.repeat) runter(e.code);
     });
     addEventListener('keyup', (e) => hoch(e.code));
-    addEventListener('blur', () => this.tasten.clear());
+    addEventListener('blur', () => this.allesLos());
     lw.addEventListener('mousedown', (e) => {
-      if (!this.laeuft) return;
+      if (!this.laeuft || finger()) return;
       if (e.button > 2) e.preventDefault();
       if (document.pointerLockElement !== lw) { if (!this.hud.offen()) this.fangen(); return; }
       if (this.tot) { this.netz.sagen({ a: 'zuschauen', r: e.button === 2 ? -1 : 1 }); return; }
@@ -478,7 +604,36 @@ export class Spiel {
       for (let i = 0; i < 6; i++) { s = (s + (e.deltaY > 0 ? 1 : 5)) % 6; if (s === 0 || this.ich.inv[s - 1]) break; }
       this.netz.sagen({ a: 'slot', i: s });
     }, { passive: true });
-    document.addEventListener('pointerlockchange', () => { if (this.laeuft && !document.pointerLockElement) { this.tasten.clear(); this.hud.geloest(); } });
+    document.addEventListener('pointerlockchange', () => { if (this.laeuft && !document.pointerLockElement) { this.allesLos(); this.hud.geloest(); } });
+  }
+
+  umsehen(dx, dy) {
+    const s = einstellungen(), f = 0.0062 * s.sensTast * (this.bau || this.umbau ? 1 : this.mausfaktor(s) / MAUSGRAD) * (this.zaeh || 1);
+    this.gier -= dx * f;
+    this.neig = Math.max(-1.4, Math.min(1.4, this.neig - dy * f * 0.85 * (s.umkehren ? -1 : 1)));
+  }
+
+  imVisier(weit = 140) {
+    const c = this.kamera.position, r = blick(this.gier, this.neig + this.tritt), team = this.leute.get(this.m.id)?.team;
+    let bester = null, wert = 1;
+    for (const f of this.leute.values()) {
+      if (f.id === this.m.id || (team != null && f.team === team)) continue;
+      const dx = f.x - c.x, dy = f.y + 0.95 - c.y, dz = f.z - c.z, t = dx * r[0] + dy * r[1] + dz * r[2];
+      if (t < 1.5 || t > weit) continue;
+      const w = Math.max(Math.hypot(dx - r[0] * t, dz - r[2] * t) / (0.45 + t * 0.006), Math.abs(dy - r[1] * t) / (1.05 + t * 0.006));
+      if (w < wert) { wert = w; bester = [f, t]; }
+    }
+    if (!bester) return null;
+    const s = this.raum.strahl([c.x, c.y, c.z], r, bester[1]);
+    return s.t > bester[1] - 0.8 ? bester[0] : null;
+  }
+
+  selbstGreifen() {
+    if (this.griffuhr > 0) return;
+    const o = this.greifbar()?.o;
+    if (!o?.art || o.puffer || o.abgelegt || !this.beute.has(o.id)) return;
+    if ((WAFFEN[o.art] || HEILUNG[o.art]) && !this.ich.inv.includes(null)) return;
+    this.greifen();
   }
 
   mausfaktor(s) {
@@ -489,9 +644,10 @@ export class Spiel {
   }
 
   fernwaffe() { return !!this.ich?.slot && !!WAFFEN[this.ich.inv[this.ich.slot - 1]?.[0]]?.fern; }
-  an(id) { for (const c of belegung(id)) if (this.tasten.has(c)) return true; return false; }
+  an(id) { if (this.tasten.has('T:' + id)) return true; for (const c of belegung(id)) if (this.tasten.has(c)) return true; return false; }
 
   async fangen() {
+    if (finger()) return;
     const lw = this.buehne.r.domElement;
     try { await lw.requestPointerLock({ unadjustedMovement: true }); } catch (f) { if (f?.name === 'NotSupportedError') await lw.requestPointerLock()?.catch?.(() => {}); }
   }
@@ -545,13 +701,35 @@ export class Spiel {
     const t = this.umbauziel();
     if (!t) return false;
     const vorher = this.bau, v = maskeVon(t);
+    if (einstellungen().einfach) return this.umbauEinfach(t, v);
     this.bauAus();
-    this.umbau = { t, vorher, d: t.d, feld: -1, zug: null, weg: t.form === 'rampe' ? wegFelder(v) : felder(v, FELDER[t.form]) };
+    this.umbau = { t, s: bauschluessel(t.form, t), vorher, d: t.d, feld: -1, zug: null, weg: t.form === 'rampe' ? wegFelder(v) : felder(v, FELDER[t.form]) };
     this.raster = umbauraster(t.form);
     this.raster.position.set(t.x, t.y, t.z);
     this.szene.add(this.raster);
     spiele('klick');
     return true;
+  }
+
+  umbauEinfach(t, v) {
+    const r = umbauraster(t.form);
+    r.position.set(t.x, t.y, t.z);
+    const q = this.rasterfeld(r, t.d), neu = einfach(t.form, q, v);
+    for (const f of r.children) { f.geometry.dispose(); f.material.dispose(); }
+    if (q >= 0 && erlaubt(t.form, neu)) this.umbauSenden(t, neu, t.d);
+    return true;
+  }
+
+  umbauSenden(t, v, d) {
+    const s = bauschluessel(t.form, t), n = ++this.baunr, alt = [t.id, t.t, t.x, t.y, t.z, t.d, t.v, t.wer], neu = { ...t, d }, l = this.vorab.get(s);
+    this.netz.sagen({ a: 'aendern', id: t.id, k: s, v, d, n });
+    maskeSetzen(neu, v);
+    this.teilFort(t.id);
+    const q = this.teilDazu([t.id, neu.t, t.x, t.y, t.z, neu.d, neu.v, t.wer]);
+    if (l) l.push({ n, alt }); else this.vorab.set(s, [{ n, alt }]);
+    this.offen.push({ s: this.seq, n, ort: s, hub: 0 });
+    this.anheben(q, 0);
+    this.baufest(q, 'holz');
   }
 
   umbauAus(zurueck = false) {
@@ -570,12 +748,21 @@ export class Spiel {
     if (einstellungen().umbauLos) this.umbauFertig();
   }
 
-  umbauFeld() {
-    this.raster.rotation.y = (this.umbau.d * Math.PI) / 2;
-    this.raster.updateMatrixWorld(true);
-    ZIELER.set(this.kamera.position, V1.set(...blick(this.gier, this.neig)));
+  umbauFeld() { return this.rasterfeld(this.raster, this.umbau.d); }
+
+  fingerfeld(x, y) {
+    this.fingerort = new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+    const f = this.umbauFeld();
+    if (f < 0 && !this.tasten.has('T:feuer')) this.fingerort = null;
+    return f;
+  }
+
+  rasterfeld(r, d) {
+    r.rotation.y = (d * Math.PI) / 2;
+    r.updateMatrixWorld(true);
+    if (this.fingerort) ZIELER.setFromCamera(this.fingerort, this.kamera); else ZIELER.set(this.kamera.position, V1.set(...blick(this.gier, this.neig)));
     ZIELER.far = 12;
-    return ZIELER.intersectObjects(this.raster.children, false)[0]?.object.userData.feld ?? -1;
+    return ZIELER.intersectObjects(r.children, false)[0]?.object.userData.feld ?? -1;
   }
 
   umbauWahl(i) {
@@ -599,15 +786,16 @@ export class Spiel {
   }
 
   umbauFertig() {
-    const u = this.umbau, f = u.t.form, v = f === 'rampe' ? wegZahl(u.weg) : u.weg.reduce((s, q) => s | (1 << q), 0);
+    const u = this.umbau, t = this.plan.get(u.s), f = u.t.form, v = f === 'rampe' ? treppenweg(u.weg) : u.weg.reduce((s, q) => s | (1 << q), 0);
     if (!erlaubt(f, v)) { this.hud.ansage('So hält das nicht', f === 'wand' ? 'Alle übrigen Felder müssen sich berühren' : 'Mindestens ein Feld muss stehen bleiben'); return; }
-    if (v !== maskeVon(u.t) || u.d !== u.t.d) this.netz.sagen({ a: 'aendern', id: u.t.id, v, d: u.d });
+    if (t && (v !== maskeVon(t) || u.d !== t.d)) this.umbauSenden(t, v, u.d);
     this.umbauAus(true);
   }
 
   umbauBild() {
-    const u = this.umbau, t = u.t, treppe = t.form === 'rampe';
-    if (this.raum.teile.get(t.id)?.t !== t || Math.hypot(t.x - this.k.x, t.z - this.k.z) > 6.8 || this.k.modus !== 'fuss' || this.ich?.sitz || this.tot) return this.umbauAus();
+    const u = this.umbau, t = this.plan.get(u.s), treppe = u.t.form === 'rampe';
+    if (t) u.t = t;
+    if (!t || Math.hypot(t.x - this.k.x, t.z - this.k.z) > 6.8 || this.k.modus !== 'fuss' || this.ich?.sitz || this.tot) return this.umbauAus();
     const i = this.umbauFeld();
     if (this.an('feuer')) this.umbauWahl(i);
     else if (u.zug) this.umbauLoslassen();
@@ -621,14 +809,22 @@ export class Spiel {
 
   setzen() {
     if (!this.bau || !this.baugut) return;
-    const p = this.bauort;
-    this.netz.sagen({ a: 'bau', f: this.bau, s: this.baustoff, d: this.baudreh, p: [p.x, p.y, p.z, p.d], h: p.hoch ? 1 : 0 });
-    this.bauuhr = p.hoch ? 0.32 : 0.13;
+    const p = this.bauort, f = this.bau, s = bauschluessel(f, p), n = ++this.baunr, stoff = STOFFE.indexOf(this.baustoff), hub = p.hoch && this.plan.has(bauschluessel(f, { ...p, y: p.y - 3 })) ? 2 : 1;
+    this.netz.sagen({ a: 'bau', f, s: this.baustoff, d: this.baudreh, p: [p.x, p.y, p.z, p.d], h: p.hoch ? 1 : 0, n });
+    const t = this.teilDazu([-n, bauteil(f, this.baustoff), p.x, p.y, p.z, p.d, 0, this.leute.get(this.m.id)?.team ?? null]);
+    this.vorab.set(s, [{ n, alt: null }]);
+    this.offen.push({ s: this.seq, n, ort: s, neu: true, hub, stoff });
+    this.ich.mat[stoff] -= 10;
+    this.anheben(t, hub);
+    this.baufest(t);
+    this.baugut = false;
+    this.bauuhr = hub > 1 ? 0.3 : 0.05;
   }
 
   eingabe() {
-    let b = 0;
+    let b = 0, quer = 0;
     if (!this.hud.sperrt()) {
+      if (this.stick) { if (this.ich?.sitz) b |= this.steuern(this.stick); else { b |= this.stick.t; quer = this.stick.quer; } }
       if (this.an('vor') || this.lauf) b |= 1;
       if (this.an('zurueck')) b |= 2;
       if (this.an('links')) b |= 4;
@@ -639,18 +835,27 @@ export class Spiel {
       if (this.halt && !this.an('feuer')) this.halt = false;
       if (!this.bau && !this.umbau && !this.halt) {
         if (this.an('nachladen')) b |= TASTE.nachladen;
-        if (this.an('feuer')) b |= TASTE.feuer;
+        if (this.an('feuer') || this.selbst) b |= TASTE.feuer;
         if (this.an('zielen')) b |= TASTE.zielen;
       }
     }
-    return { s: ++this.seq, t: b, gier: this.gier, neig: Math.max(-1.45, Math.min(1.45, this.neig + this.tritt)) };
+    return { s: ++this.seq, t: b, gier: this.gier, neig: Math.max(-1.45, Math.min(1.45, this.neig + this.tritt)), quer };
+  }
+
+  steuern(q) {
+    this.lenkrest = (this.lenkrest || 0) + Math.min(1, Math.max(0, Math.abs(q.x) - 0.08) * 1.25);
+    const l = this.lenkrest >= 1;
+    if (l) this.lenkrest--;
+    return (q.y > 0.1 ? 1 : q.y < -0.45 ? 2 : 0) | (l ? (q.x < 0 ? 4 : 8) : 0);
   }
 
   fest() {
     const e = this.eingabe(), k = this.k;
-    this.stau.push([e.s, e.t, +e.gier.toFixed(4), +e.neig.toFixed(4)]);
+    this.schritte++;
     e.gier = +e.gier.toFixed(4);
     e.neig = +e.neig.toFixed(4);
+    e.quer = +e.quer.toFixed(3);
+    this.stau.push(e.quer ? [e.s, e.t, e.gier, e.neig, e.quer] : [e.s, e.t, e.gier, e.neig]);
     if (this.stau.length >= 1) { this.netz.sagen({ a: 'e', l: this.stau }); this.stau = []; }
     if (!this.ich || this.flug?.[4]) return;
     this.offen.push(e);
@@ -695,10 +900,12 @@ export class Spiel {
     if (this.bau) this.bauvorschau(dt);
     if (this.umbau) this.umbauBild();
     const ziel = this.zentrum;
+    this.loslassen();
+    this.feld?.bild(dt);
     this.himmel.folgen(this.kamera, ziel, dt);
     this.insel.bild(this.kamera, ziel, dt);
     const s = this.sturm;
-    const wach = s && this.phase === 'kampf' && !this.flug?.[4] && !['uebung', 'duell'].includes(this.m.modus), drin = wach && Math.hypot(ziel.x - s.x, ziel.z - s.z) > s.r;
+    const wach = s && this.phase === 'kampf' && !this.flug?.[4] && !OHNESTURM.includes(this.m.modus), drin = wach && Math.hypot(ziel.x - s.x, ziel.z - s.z) > s.r;
     if (s && this.phase !== 'lobby') this.insel.sturm(s.x, s.z, s.r);
     this.effekte.bild(this.kamera, dt, this.himmel.w.regen > 0, ziel);
     const kf = wach && Math.hypot(this.kamera.position.x - s.x, this.kamera.position.z - s.z) > s.r;
@@ -707,6 +914,7 @@ export class Spiel {
     this.szene.fog.color.lerp(FA.set(kf ? '#7a5fc8' : nw.horizont), mix);
     dauerton('sturm', s && this.phase === 'kampf' | this.phase === 'flug' ? Math.max(drin ? 0.35 : 0, 0.3 * Math.max(0, 1 - Math.abs(Math.hypot(ziel.x - s.x, ziel.z - s.z) - s.r) / 45)) : 0);
     dauerton('regen', nw.regen * 0.05);
+    dauerton('rutschen', this.ich && this.k.rutsch > 0 && this.k.boden ? 0.05 + Math.min(0.1, Math.hypot(this.k.vx, this.k.vz) * 0.009) : 0);
     dauerton('wind', this.k.modus === 'luft' && this.ich && !this.flug?.[4] ? (this.k.gleiter ? 0.12 : 0.34) : 0.02);
     if (nw.regen && Math.random() < dt * 0.03) spiele('donner');
     ohrSetzen(this.kamera.position, this.gier);
@@ -796,17 +1004,26 @@ export class Spiel {
       f.nr = (f.nr || 0) + 1;
       if (f.nr % oft) return;
       const halt = k && this.ich ? (this.ich.slot ? this.ich.inv[this.ich.slot - 1]?.[0] || 0 : 0) : f.halt;
-      g3.bewegen(Math.min(0.1, f.warte), { vx: w ? 0 : f.vx, vz: w ? 0 : f.vz, vy: f.vy, gier: f.gier, neig: f.neig, boden: k ? k.boden : fl & 1, duck: k ? k.duck : !!(fl & 2), sprint: !!(fl & 4), klettert: k ? !!k.klett : !!(fl & 4096), rutscht: k ? k.rutsch > 0.1 : !!(fl & 2048), zielt: k ? k.zielt : !!(fl & 8), modus: luft ? 'luft' : 'fuss', gleiter: glt, wasser: !!(fl & 64), laedt: !!(fl & 128), heilt: !!(fl & 256), schiesst: !!(fl & 512), halt: halt || (f.bauhand ? null : 'hacke'), emote: f.emote || null, sitz: w ? { art: w.art, platz: eigen && this.ich?.sitz ? this.ich.sitz[1] : 0, lenk: w.lenk } : null });
+      g3.bewegen(Math.min(0.1, f.warte), { vx: w ? 0 : f.vx, vz: w ? 0 : f.vz, vy: f.vy, gier: f.gier, neig: f.neig, boden: k ? k.boden : fl & 1, duck: k ? k.duck : !!(fl & 2), sprint: k ? k.sprint : !!(fl & 4), klettert: k ? !!k.klett : !!(fl & 32768), rutscht: k ? k.rutsch > 0.1 : !!(fl & 2048), zielt: k ? k.zielt : !!(fl & 8), modus: luft ? 'luft' : 'fuss', gleiter: glt, wasser: !!(fl & 64), laedt: !!(fl & 128), heilt: !!(fl & 256), schiesst: !!(fl & 512), halt: halt || (f.bauhand ? null : 'hacke'), emote: f.emote || null, sitz: w ? { art: w.art, platz: eigen && this.ich?.sitz ? this.ich.sitz[1] : 0, lenk: w.lenk } : null });
       f.warte = 0;
-      const v = Math.hypot(f.vx, f.vz), ph = Math.floor(g3.phase * 2);
-      if (ph !== f.ph && v > 1.5 && !w && !luft && (k ? k.boden : fl & 1) && !(fl & 2) && f.d < 32) spiele('schritt', eigen ? null : f, eigen ? 90 : 26, this.untergrund(f));
+      const v = Math.hypot(f.vx, f.vz), ph = Math.floor(g3.phase * 2), unten = !w && !luft && !!(k ? k.boden : fl & 1), rutscht = unten && (k ? k.rutsch > 0 : !!(fl & 2048));
+      if (ph !== f.ph && v > 1.5 && unten && !(fl & 2) && f.d < 32) { const u = this.untergrund(f); spiele('schritt', eigen ? null : f, eigen ? 90 : 26, u); if (v > 6.4 && u !== 'wasser') this.staub(f, u, 2, 0.45); }
+      if (rutscht && !f.rutscht && f.d < 40) spiele('rutsch', eigen ? null : f, 34, this.untergrund(f));
+      f.rutscht = rutscht;
+      if (rutscht && f.d < 60 && v > 2 && Math.random() < dt * oft * 34) this.staub(f, this.untergrund(f), 1, 1);
       f.ph = ph;
     });
+  }
+
+  staub(f, u, n, a) {
+    const v = Math.hypot(f.vx, f.vz) || 1, farbe = { gras: '#a8b080', hart: '#c4beb2', holz: '#c8ac82', wasser: '#cfeaf6' }[u];
+    for (let i = 0; i < n; i++) this.effekte.teilchen(f.x - (f.vx / v) * 0.35 + (Math.random() - 0.5) * 0.4, f.y + 0.08, f.z - (f.vz / v) * 0.35 + (Math.random() - 0.5) * 0.4, f.vx * 0.22 + (Math.random() - 0.5), 0.5 + Math.random() * 0.9, f.vz * 0.22 + (Math.random() - 0.5), { farbe, gr: 0.16, gr2: 0.75, t: 0.5, a: 0.34 * a, brems: 2 });
   }
 
   dingeBewegen(dt) {
     const p = this.zentrum || this.kamera.position, z = this.zeit;
     for (const q of this.beute.values()) { const d = Math.hypot(q.x - p.x, q.z - p.z); q.g.visible = d < 60; if (d < 60) { const nah = q === this.ziel?.o; q.o.scale.setScalar((WAFFEN[q.art] ? 1.5 : 1.35) * (nah ? 1.12 + Math.sin(z * 7) * 0.03 : 1)); if (WAFFEN[q.art]) { q.o.position.y = 0.3 + Math.sin(z * 1.8 + q.id) * 0.025; if (nah) q.o.rotation.y += dt * 1.6; } } }
+    for (const f of this.frisch) if (f.t < 1) { f.t += dt / 0.28; const w = this.insel.teile.has(f.id) ? Math.max(0, 1 - f.t) : 0; f.g.visible = w > 0; f.g.material.color.setRGB(0.16 * w, 0.42 * w, 0.85 * w); f.g.scale.setScalar(1.003 + 0.05 * w * w); }
     this.kronenbild?.bild(this.jagd, this.leute, this.m.id, z, dt, this.kamera.position, this.effekte);
     this.flieger = this.flieger.filter((q) => { q.t += dt / 0.24; const f = this.leute.get(q.f); if (q.t >= 1 || !f) { this.szene.remove(q.g); return false; } q.g.position.set(q.x + (f.x - q.x) * q.t, q.y + (f.y + 1.1 - q.y) * q.t + Math.sin(q.t * Math.PI) * 0.35, q.z + (f.z - q.z) * q.t); q.g.scale.setScalar(1 - q.t * 0.55); return true; });
     let nah = 99;
@@ -859,7 +1076,8 @@ export class Spiel {
         const r = blick(gier, neig);
         c.lookAt(c.position.x + r[0], c.position.y + r[1], c.position.z + r[2]);
       }
-      if (this.k.sprint && !zu) fov += 2.5;
+      this.sog = (this.sog || 0) + ((zu || !this.ich || w ? 0 : this.k.rutsch > 0 ? 7 : this.k.sprint ? 5 : 0) - (this.sog || 0)) * (1 - Math.exp(-dt * 7));
+      fov += this.sog;
       fov -= this.zoom * (WAFFEN[h]?.fern ? fov - (this.nah2 ? 8 : 16) : fov * 0.24);
     }
     if (this.wackeln > 0.01) { const s = this.wackeln * 0.02; c.rotateX((Math.random() - 0.5) * s); c.rotateY((Math.random() - 0.5) * s); c.rotateZ((Math.random() - 0.5) * s); }

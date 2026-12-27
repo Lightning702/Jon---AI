@@ -5,7 +5,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { stoffWerte } from './szene/stoffe.js';
 import { stofftextur, blatt, stoff } from './szene/malerei.js';
-import { einstellungen, stufeWaehlen } from './einstellungen.js';
+import { einstellungen, setzen, stufeWaehlen } from './einstellungen.js';
 
 const KOPIE = 'precision highp float;in vec2 vU;out vec4 aus;uniform sampler2D uB;bool gut(vec3 c){return c.r>=0.0&&c.g>=0.0&&c.b>=0.0&&c.r<1e4&&c.g<1e4&&c.b<1e4;}void main(){vec3 c=texture(uB,vU).rgb;if(!gut(c)){vec2 p=1.0/vec2(textureSize(uB,0));c=vec3(0.0);for(int i=0;i<8;i++){float w=float(i)*0.7854;vec3 q=textureLod(uB,vU+vec2(cos(w),sin(w))*p*2.5,0.0).rgb;if(gut(q)){c=q;break;}}}aus=vec4(min(c,vec3(60.0)),1.0);}';
 const MASKE = 'precision highp float;in vec2 vU;out vec4 aus;uniform sampler2D uB,uT;uniform vec2 uS;uniform float uA;void main(){float d=texture(uT,vU).r;vec2 q=vU-uS;q.x*=uA;vec3 c=min(texture(uB,vU).rgb,vec3(3.0));float m=step(0.99999,d)*exp(-dot(q,q)*7.0);aus=vec4(c*c*m*0.5,1.0);}';
@@ -26,7 +26,12 @@ export class Buehne {
     const d = r.getContext().getExtension('WEBGL_debug_renderer_info');
     this.karte = d ? String(r.getContext().getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
     const e = einstellungen();
-    if (e.neu) { stufeWaehlen(/swiftshader|llvmpipe|basic render/i.test(this.karte) ? 'niedrig' : /intel|uhd|iris|vega \d+ |radeon\(tm\) graphics/i.test(this.karte) ? 'mittel' : 'maximal'); e.neu = false; }
+    if (e.neu) {
+      const hand = matchMedia('(pointer: coarse)').matches, langsam = /swiftshader|llvmpipe|basic render|mali-(t|4|g3|g5)|adreno \(tm\) ([2-5]\d\d|6[01]\d)|powervr/i.test(this.karte);
+      stufeWaehlen(langsam ? 'niedrig' : hand || /intel|uhd|iris|vega \d+ |radeon\(tm\) graphics/i.test(this.karte) ? 'mittel' : 'maximal');
+      if (hand) setzen({ automatik: true, vonselbst: true });
+      e.neu = false;
+    }
     const t = { uB: { value: null } };
     this.m = {
       kopie: stoff(KOPIE, { uB: { value: null } }), maske: stoff(MASKE, { ...t, uT: { value: null }, uS: { value: new THREE.Vector2() }, uA: { value: 1 } }),
@@ -139,6 +144,7 @@ export class Buehne {
     if (e.automatik) {
       this.lang += ((dt > 1 / 32 ? 1 : dt < 1 / 50 ? -0.4 : 0) - this.lang * 0.01);
       if (this.lang > 45 && this.auto > 0.6) { this.auto = Math.max(0.6, this.auto - 0.1); this.lang = 0; this.groesse(); } else if (this.lang < -120 && this.auto < 1) { this.auto = Math.min(1, this.auto + 0.05); this.lang = 0; this.groesse(); }
+      if (this.lang > 45 && this.auto <= 0.6 && e.vonselbst && e.stufe !== 'niedrig') { this.knapp = true; this.lang = 0; }
       this.lang = Math.max(-130, this.lang);
     }
   }

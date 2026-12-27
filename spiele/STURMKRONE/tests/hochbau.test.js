@@ -121,14 +121,14 @@ test('im Match hebt die Treppe auf dem Server und kostet Baustoff', () => {
   r.start();
   const k = a.k, y0 = Math.round(k.y / 3) * 3, vor = a.mat.holz;
   Object.assign(k, { x: zelle(k.x), z: zelle(k.z), y: k.y + 0.8, boden: false, vy: 2, neig: -0.8 });
-  r.befehl(a, { a: 'bau', f: 'rampe', s: 'holz', d: 0, p: [zelle(k.x), y0, zelle(k.z), 2], h: 0 });
+  r.werken(a, { a: 'bau', f: 'rampe', s: 'holz', d: 0, p: [zelle(k.x), y0, zelle(k.z), 2], h: 0 });
   assert.equal(a.mat.holz, vor - 10);
   assert.ok(k.y > y0 + 1.4 && k.boden, String(k.y));
   const m = post.findLast((q) => q.e === 'teil');
   assert.equal(m.wer, a.id);
   Object.assign(k, { y: k.y + 0.8, boden: false, vy: 2 });
   r.zeit += 1;
-  r.befehl(a, { a: 'bau', f: 'rampe', s: 'holz', d: 0, p: [zelle(k.x), y0 + 3, zelle(k.z), 2], h: 1 });
+  r.werken(a, { a: 'bau', f: 'rampe', s: 'holz', d: 0, p: [zelle(k.x), y0 + 3, zelle(k.z), 2], h: 1 });
   assert.ok(k.y > y0 + 4.4, String(k.y));
   assert.equal(post.findLast((q) => q.e === 'teil').h, 2);
   assert.ok(a.bauwarte > r.zeit + 0.2);

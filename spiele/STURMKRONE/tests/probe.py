@@ -26,3 +26,11 @@ def lauf(fn, groesse=(1440, 810), einst=None):
         try: rest = p.communicate(timeout=5)[0]
         except Exception: p.kill(); rest = ''
         if rest.strip(): print('SERVER', rest[-1500:])
+RAUMBILD = """([z,q,s,hoch,weit])=>{const r=krone.raum,b=krone.buehne;r.zustand={boden:true,halt:null,...z};r.dreh=q;r.mitte.y=hoch;r.weit=weit;r.zoom=1;r.ist=undefined;r.my=undefined;r.figur.setzeStufe(s);for(let i=0;i<26;i++)r.bild(1/30,0);b.zeichnen(r.szene,r.kamera,1/60);return b.r.domElement.toDataURL('image/jpeg',.93)}"""
+SPIELBILD = """()=>{const s=krone.spiel,b=krone.buehne;b.zeichnen(s.szene,s.kamera,1/60);return b.r.domElement.toDataURL('image/jpeg',.93)}"""
+def ausdaten(u):
+    import base64, io
+    from PIL import Image
+    return Image.open(io.BytesIO(base64.b64decode(u.split(',')[1]))).convert('RGB')
+def raumbild(g, zustand, dreh=.5, stufe=0, hoch=.95, weit=6.4): return ausdaten(g.evaluate(RAUMBILD, [zustand, dreh, stufe, hoch, weit]))
+def spielbild(g): return ausdaten(g.evaluate(SPIELBILD))

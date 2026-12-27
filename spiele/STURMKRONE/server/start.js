@@ -44,9 +44,10 @@ export function starten({ port = 8770, adresse = '127.0.0.1', daten, warten, war
   const aufwerten = (q, b, k) => {
     let fremd = true;
     try { fremd = q.headers.origin ? new URL(q.headers.origin).host !== q.headers.host : false; } catch { fremd = true; }
-    if (fremd || q.url !== '/spiel' || halle.leute.size > 220) return b.destroy();
+    const besuch = q.url === '/spiel?besuch' && /^(::1|(::ffff:)?127\.)/.test(q.socket.remoteAddress || '');
+    if (fremd || (q.url !== '/spiel' && !besuch) || halle.leute.size > 220) return b.destroy();
     let p;
-    verbinden(q, b, k, { auf: (l) => { p = halle.ankunft(l, q.socket.remoteAddress); }, zu: () => p && halle.abschied(p) });
+    verbinden(q, b, k, { auf: (l) => { p = halle.ankunft(l, q.socket.remoteAddress, besuch); }, zu: () => p && halle.abschied(p) });
   };
   const server = http.createServer(bedienen);
   server.on('upgrade', aufwerten);

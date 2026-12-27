@@ -40,7 +40,7 @@ export class Kronenjagd {
   }
 
   legen(x, y, z) {
-    const { r } = this, o = { x, z };
+    const { r } = this, o = { x, y, z };
     r.raum.schieben(o, 0.3, 0.6, 0.3);
     const b = r.raum.boden(o.x, o.z, y + 0.4, 0.1, 0.4).y;
     if (b < -0.4) return this.saeen();
@@ -49,7 +49,7 @@ export class Kronenjagd {
   }
 
   kroneLegen(x, y, z) {
-    const { r } = this, o = { x, z };
+    const { r } = this, o = { x, y, z };
     r.raum.schieben(o, 0.4, 0.8, 0.4);
     const b = r.raum.boden(o.x, o.z, y + 0.4, 0.1, 0.4).y, s = r.sturm;
     this.krone = b < -0.4 || Math.hypot(o.x - s.x, o.z - s.z) > s.r - 3 ? { traeger: null, x: 5, y: r1(this.y), z: 0, ruhe: 0.8, uhr: 0 } : { traeger: null, x: r1(o.x), y: r1(b), z: r1(o.z), ruhe: 0.8, uhr: 0 };

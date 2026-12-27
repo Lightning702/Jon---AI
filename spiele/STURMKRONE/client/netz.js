@@ -1,7 +1,14 @@
+import { leitung } from './leitung.js';
+
+const FERN = new Set(['e', 'slot', 'nutzen', 'bau', 'aendern', 'reparieren', 'weg', 'tausch', 'emote', 'zuschauen', 'training', 'spielen', 'verlassen', 'gruppe']);
+const EIGEN = new Set(['token', 'konto', 'gekauft', 'passda', 'lan', 'aufgaben', 'spielpass', 'zweitertab', 'gruppefehlt', 'freunde', 'fehler']);
+const merker = { get: () => { try { return localStorage.getItem('sturmkrone.token'); } catch { return null; } }, set(t) { try { localStorage.setItem('sturmkrone.token', t); } catch {} } };
+
 export class Netz {
   constructor() {
     this.hoerer = new Map();
     this.offen = false;
+    this.fern = null;
   }
 
   auf(e, fn) {
@@ -15,25 +22,38 @@ export class Netz {
   }
 
   verbinden() {
-    const w = (this.w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/spiel`));
-    w.onopen = () => {
-      this.offen = true;
-      this.sagen({ a: 'hallo', token: localStorage.getItem('sturmkrone.token') });
-      this.rufen('verbunden');
-    };
-    w.onmessage = (m) => {
-      const j = JSON.parse(m.data);
-      if (j.e === 'token') localStorage.setItem('sturmkrone.token', j.token);
-      this.rufen(j.e, j);
-    };
-    w.onclose = () => {
-      if (this.offen) this.rufen('getrennt');
-      this.offen = false;
-      setTimeout(() => this.verbinden(), 1500);
-    };
+    const l = (this.heim = leitung(false, {
+      auf: () => {
+        this.offen = true;
+        l.sende(JSON.stringify({ a: 'hallo', token: merker.get() }));
+        this.rufen('verbunden');
+      },
+      text: (t) => {
+        const j = JSON.parse(t);
+        if (j.e === 'token') merker.set(j.token);
+        if (this.fern && !EIGEN.has(j.e)) return;
+        this.rufen(j.e, j);
+      },
+      zu: () => {
+        if (this.offen) this.rufen('getrennt');
+        this.offen = false;
+        setTimeout(() => this.verbinden(), 1500);
+      },
+    }));
+  }
+
+  vonFern(t) {
+    if (!this.fern) return;
+    let j;
+    try { j = /[<>&']|\\["u]/.test(t) ? JSON.parse(t, (_k, w) => (typeof w === 'string' ? w.replace(/[<>&'"]/g, '') : w)) : JSON.parse(t); } catch { return; }
+    if (!j || typeof j.e !== 'string') return;
+    if (j.e === 'gutschrift') return this.heim.sende(JSON.stringify({ a: 'gutschrift', was: j.was }));
+    if (j.e === 'fehler' || !EIGEN.has(j.e)) this.rufen(j.e, j);
   }
 
   sagen(o) {
-    if (this.w?.readyState === 1) this.w.send(JSON.stringify(o));
+    (this.fern && FERN.has(o.a) ? this.fern : this.heim)?.sende(JSON.stringify(o));
   }
+
+  daheim(o) { this.heim?.sende(JSON.stringify(o)); }
 }

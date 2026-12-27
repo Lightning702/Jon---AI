@@ -28,20 +28,21 @@ neu('dach_blech', 240, 'metall', rampe);
 neu('bruestung', 160, 'stein', [[-2, 0, -W, 2, 1, W]]);
 
 export const BAUSTOFF = {
-  holz: { hp: 150, start: 80, kosten: 10, zeit: 3 },
-  stein: { hp: 300, start: 90, kosten: 10, zeit: 9 },
-  metall: { hp: 500, start: 100, kosten: 10, zeit: 16 },
+  holz: { hp: 150, start: 90, kosten: 10, zeit: 4, flach: { hp: 140, start: 84, zeit: 3.5 } },
+  stein: { hp: 300, start: 99, kosten: 10, zeit: 11.5, flach: { hp: 280, start: 93, zeit: 12 } },
+  metall: { hp: 500, start: 110, kosten: 10, zeit: 24.5, flach: { hp: 460, start: 101, zeit: 22 } },
 };
+export const bauwerte = (form, stoff) => ({ ...BAUSTOFF[stoff], ...(form === 'wand' ? null : BAUSTOFF[stoff].flach) });
 export const BAUFORM = ['wand', 'boden', 'rampe', 'dach'];
 export const STOFFE = ['holz', 'stein', 'metall'];
 for (const m of STOFFE) {
-  const hp = BAUSTOFF[m].hp;
+  const hp = BAUSTOFF[m].hp, tief = BAUSTOFF[m].flach.hp;
   neu('s_wand_' + m, hp, m, wand, { bau: 'wand' });
   neu('s_tuer_' + m, hp * 0.9, m, tuer, { bau: 'wand' });
   neu('s_fenster_' + m, hp * 0.9, m, fenster.slice(0, 4), { bau: 'wand' });
-  neu('s_boden_' + m, hp, m, [[-2, -0.14, -2, 2, 0, 2]], { bau: 'boden' });
-  neu('s_rampe_' + m, hp, m, rampe, { bau: 'rampe' });
-  neu('s_dach_' + m, hp, m, [[-2, 0, -2, 2, 1.5, 2, 'spitze']], { bau: 'dach' });
+  neu('s_boden_' + m, tief, m, [[-2, -0.14, -2, 2, 0, 2]], { bau: 'boden' });
+  neu('s_rampe_' + m, tief, m, rampe, { bau: 'rampe' });
+  neu('s_dach_' + m, tief, m, [[-2, 0, -2, 2, 1.5, 2, 'spitze']], { bau: 'dach' });
 }
 
 for (const [n, r, h, hp] of [['eiche', 0.32, 5, 260], ['ahorn', 0.34, 6, 280], ['herbst', 0.3, 5, 240], ['birke', 0.18, 6, 160], ['tanne', 0.3, 7, 240], ['fichte', 0.38, 9, 320], ['palme', 0.25, 6, 180]]) neu('baum_' + n, hp, 'holz', saeule(r, h), { natur: true });

@@ -11,7 +11,7 @@ const rampe = (c, i, hoch = false) => ({ ...c, d: (i + 2) % 4, hoch });
 
 export class Baumeister {
   constructor(r, t, stufe) {
-    Object.assign(this, { r, t, bau: stufe.bau, tempo: stufe.tempo, liste: [], uhr: 0, ruhe: 0, bis: 0, platz: null, kiste: null, turm: null, sprung: null });
+    Object.assign(this, { r, t, bau: stufe.bau, tempo: stufe.tempo, liste: [], uhr: 0, ruhe: 0, bis: 0, platz: null, kiste: null, turm: null, steg: null, sprung: null });
   }
 
   stoff(n = 1) {
@@ -29,7 +29,7 @@ export class Baumeister {
     this.bis = this.r.zeit + dauer;
     this.platz = platz && { ...platz, bis: this.r.zeit + platz.dauer };
     this.ruhe = this.r.zeit + this.r.z.von(2.2, 5);
-    this.kiste = this.turm = this.sprung = null;
+    this.kiste = this.turm = this.steg = this.sprung = null;
     this.uhr = 0;
     return true;
   }
@@ -42,7 +42,9 @@ export class Baumeister {
     if (!this.darf('wand', wand(ort, i))) return false;
     const l = [{ f: 'wand', p: wand(ort, i) }], hoch = r.z() < this.bau * 0.8 && this.vorrat() >= 20 && this.darf('rampe', rampe(ort, i));
     if (hoch) l.push({ f: 'rampe', p: rampe(ort, i), wart: r.z.von(0.4, 1.6) });
-    return this.planen(l, 4, hoch ? this.stand(ort, i, r.z.von(3, 6)) : { x: t.k.x, z: t.k.z, q: [az, ax], dauer: r.z.von(0.7, 1.8) });
+    this.planen(l, 4, hoch ? this.stand(ort, i, r.z.von(3, 6)) : { x: t.k.x, z: t.k.z, q: [az, ax], dauer: r.z.von(0.7, 1.8) });
+    if (hoch) this.steg = { ...ort, i };
+    return true;
   }
 
   angriff(dx, dz) {
@@ -85,13 +87,13 @@ export class Baumeister {
   drin(c) { const k = this.t.k; return !!c && zelle(k.x) === c.x && zelle(k.z) === c.z && k.y > c.y - 1; }
 
   hinaus(dx, dz, kampf = false) {
-    const { r, t, kiste: c, turm: h } = this;
+    const { r, t, kiste: c } = this, h = this.turm || this.steg;
     this.liste = [];
-    this.platz = this.kiste = this.turm = null;
+    this.platz = this.kiste = this.turm = this.steg = null;
     if (h) { if (this.drin(h)) this.sprung = { x: h.x + SEITEN[h.i][0] * 5.5, z: h.z + SEITEN[h.i][1] * 5.5, bis: r.zeit + 2.2 }; return; }
     if (!this.drin(c)) return;
     const i = seite(dx, dz);
-    if (kampf && !c.dach && this.stoff()) { this.planen([{ f: 'rampe', p: rampe({ x: c.x, y: c.y, z: c.z }, i) }], 2, this.stand(c, i, r.z.von(3, 6))); return; }
+    if (kampf && !c.dach && this.stoff()) { this.planen([{ f: 'rampe', p: rampe({ x: c.x, y: c.y, z: c.z }, i) }], 2, this.stand(c, i, r.z.von(3, 6))); this.steg = { ...c, i }; return; }
     for (const q of [0, 1, 3, 2]) {
       const w = r.plan.get(bauschluessel('wand', wand(c, (i + q) % 4)));
       if (!w || r.aendern(t, w.id, TUER)) return;

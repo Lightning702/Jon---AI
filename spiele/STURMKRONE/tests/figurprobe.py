@@ -1,7 +1,7 @@
 from probe import *
 from PIL import Image
 import sys
-E = {'fassung': 4, 'stufe': 'maximal', 'skala': 1, 'schatten': 4, 'sicht': 700, 'gras': 0, 'texturen': 1024, 'kanten': 'msaa', 'nachbearbeitung': True, 'strahlen': False, 'spiegel': False, 'himmel': 1, 'partikel': 1, 'verdeckung': True, 'figuren': 4, 'detail': 5}
+E = {'fassung': 5, 'stufe': 'hoch', 'skala': 1, 'schatten': 2, 'sicht': 400, 'gras': 0, 'texturen': 512, 'kanten': 'fxaa', 'nachbearbeitung': True, 'strahlen': False, 'spiegel': False, 'himmel': 0, 'partikel': 1, 'verdeckung': False, 'figuren': 4, 'detail': 2}
 wer = sys.argv[1].split(','); nah = len(sys.argv) > 2 and sys.argv[2] == 'nah'; aus = sys.argv[3] if len(sys.argv) > 3 else 'f'
 def f(g, d):
     g.evaluate("()=>{document.querySelector('#menue').style.opacity=0;const m=krone.menue;m.malen=()=>{}}")

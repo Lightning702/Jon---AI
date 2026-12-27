@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de" data-web="{{halle.js}}" data-entpacker="{{entpacker.js}}">
+<head>
+<meta charset="utf-8">
+<base href="{{BASIS}}">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: blob: data:; worker-src 'self' blob:; media-src 'self' blob: mediastream:">
+<title>STURMKRONE kostenlos im Browser spielen | FelWorks</title>
+<meta name="description" content="STURMKRONE ist ein Battle Royale mit Bauen und Bearbeiten. Kostenlos im Browser am PC, Tablet und Handy, mit Freunden oder gegen Bots, ohne Anmeldung.">
+<link rel="canonical" href="https://getjon.info/sturmkrone/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="STURMKRONE im Browser spielen">
+<meta property="og:description" content="Battle Royale mit Bauen und Bearbeiten, kostenlos am PC, Tablet und Handy.">
+<meta property="og:url" content="https://getjon.info/sturmkrone/">
+<meta property="og:image" content="https://getjon.info/spiele/sturmkrone.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0e1730">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="STURMKRONE">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="symbol-192.png">
+<link rel="apple-touch-icon" href="symbol-192.png">
+<link rel="stylesheet" href="{{stil.css}}">
+</head>
+<body>
+<canvas id="welt" aria-label="Spielwelt"></canvas>
+<div id="hud" hidden></div>
+<div id="menue" hidden></div>
+<div id="reglerfenster" hidden><div class="tafel"><h2>Einstellungen</h2><div class="inhalt"></div><button class="gross" data-zu>Fertig</button></div></div>
+<div id="hinweis" role="status"></div>
+<div id="blende"></div>
+<div id="laden"><h1>STURM<em>KRONE</em></h1><div><i></i></div><p>Die Insel wird vorbereitet</p></div>
+<noscript><p>STURMKRONE ist ein Battle Royale mit Bauen und Bearbeiten von FelWorks. Zum Spielen braucht der Browser JavaScript und 3D-Grafik.</p></noscript>
+<script type="application/json" id="verzeichnis">{{VERZEICHNIS}}</script>
+<script src="{{wache.js}}"></script>
+<script type="module" src="{{spiel.js}}"></script>
+</body>
+</html>

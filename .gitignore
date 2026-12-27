@@ -21,6 +21,7 @@ release2/
 backend/build/
 backend/dist/
 *.spec.bak
+website/sturmkrone/
 ECHO/saves/
 ECHO/settings.cfg
 ECHO/bin/*.pdb

@@ -7,7 +7,7 @@ export const STUFEN = {
 };
 const FASSUNG = 5;
 const UMZUG = { 3: { modus: 'krone', umbauLos: true }, 4: { umbauLos: true } };
-const REST = { stufe: 'maximal', fenster: 'fenster', vsync: true, grenze: 0, automatik: false, sensX: 0.188, sensY: 0.188, sensZiel: 1, sensFern: 1, sensBau: 1.2, sensUmbau: 1.7, umbauLos: true, umkehren: false, blickfeld: 80, tasten: {}, gesamt: 0.7, effekte: 1, musik: 0.5, fps: false, schwere: 0, modus: 'krone', privat: true };
+const REST = { stufe: 'maximal', vonselbst: false, fenster: document.documentElement.hasAttribute('data-web') ? 'voll' : 'fenster', vsync: true, grenze: 0, automatik: false, sensX: 0.188, sensY: 0.188, sensZiel: 1, sensFern: 1, sensBau: 1.2, sensUmbau: 1.7, umbauLos: true, einfach: false, umkehren: false, sensTast: 1, tastgroesse: 1, autofeuer: false, zielhilfe: true, aufheben: true, blickfeld: 80, tasten: {}, gesamt: 0.7, effekte: 1, musik: 0.5, stimmen: 1, mikroart: 'druck', fps: false, schwere: 0, modus: 'krone', privat: true };
 const SCHL = 'sturmkrone.einstellungen';
 let e = null;
 export function einstellungen() {
@@ -22,7 +22,7 @@ export function einstellungen() {
 export function setzen(o) {
   Object.assign(einstellungen(), o);
   const { neu, ...s } = e;
-  localStorage.setItem(SCHL, JSON.stringify(s));
+  try { localStorage.setItem(SCHL, JSON.stringify(s)); } catch {}
 }
 export function stufeWaehlen(n) { setzen({ ...STUFEN[n], stufe: n }); }
 export const senkrecht = (waag) => (2 * Math.atan((Math.tan((waag * Math.PI) / 360) * 9) / 16) * 180) / Math.PI;

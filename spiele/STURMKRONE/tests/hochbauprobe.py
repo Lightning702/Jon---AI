@@ -2,7 +2,7 @@ from probe import *
 ALT, T0 = subprocess.Popen, time.time()
 subprocess.Popen = lambda a, **k: ALT([a[0], str(W / 'tests' / 'bauserver.mjs')] + a[2:], **k)
 from matchprobe_z import E1
-E1 = {**E1, 'modus': 'uebung', 'stufe': 'niedrig', 'skala': 1, 'gras': 0, 'sicht': 160, 'schatten': 1, 'kanten': 'fxaa', 'nachbearbeitung': False, 'fassung': 4}
+E1 = {**E1, 'modus': 'uebung', 'stufe': 'niedrig', 'skala': 1, 'gras': 0, 'sicht': 160, 'schatten': 1, 'kanten': 'fxaa', 'nachbearbeitung': False, 'fassung': 5}
 STAND = "()=>{const s=krone.spiel,k=s.k;return{y:+k.y.toFixed(2),zelle:[Math.floor(k.x/4)*4+2,Math.floor(k.z/4)*4+2],boden:k.boden,bau:s.bau,ort:s.bauort&&[s.bauort.x,s.bauort.y,s.bauort.z,s.bauort.hoch||0],gut:s.baugut,holz:s.ich?.mat[0],rampen:[...s.plan.values()].filter(t=>t.form==='rampe').length}}"
 
 

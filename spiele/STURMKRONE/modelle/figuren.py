@@ -14,11 +14,11 @@ def rezept(fn):
 
 
 HELL = "#eebd9b"
-FH = "#5a4030"
+FH = "#d08450"
 
 
 def felix_basis():
-    return [kopf(HELL, "#6d8a86", None, "#4a3426", breit=0.95, kinn=0.98, muede=0.30, nase=1.08, wange=0.92), haare("wellig", FH, "#75553d")]
+    return [kopf(HELL, "#6d8a86", None, "#a26740", breit=0.95, kinn=0.98, muede=0.30, nase=1.08, wange=0.92), haare("wellig", FH, "#ecb27a")]
 
 
 def armband():

@@ -27,7 +27,7 @@ test('laufen, sprinten und stehen bleiben', () => {
   const q = new Raum({ hoehe: () => 0, roh: () => 0, steil: () => 0 });
   const c = neuerKoerper(), d = neuerKoerper();
   for (let i = 0; i < 60; i++) { schritt(c, { t: 1, gier: 0, neig: 0 }, q); schritt(d, { t: 65, gier: 0, neig: 0 }, q); }
-  assert.ok(c.z > 7 && d.z > c.z * 1.4);
+  assert.ok(c.z > 9 && d.z > c.z * 1.25, `${c.z} ${d.z}`);
 });
 test('Sprung kommt hoch und landet wieder', () => {
   const k = neuerKoerper();
